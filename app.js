@@ -44,15 +44,22 @@ const labs = {
 };
 const dbLab = () => (track === "dotnet" ? "ef" : "axum");
 
+const interviewTopic = "Пробное интервью для опытного разработчика";
 function matchingCards() {
   const query = byId("search").value.trim().toLocaleLowerCase("ru");
-  return data[track].filter(
+  const cards =
+    topic === interviewTopic
+      ? data[track]
+          .filter((c) => c.interviewOrder)
+          .sort((a, b) => a.interviewOrder - b.interviewOrder)
+      : data[track];
+  return cards.filter(
     (c) =>
-      (!topic || c.topic === topic) &&
+      (!topic || topic === interviewTopic || c.topic === topic) &&
       (!byId("level").value || c.level === byId("level").value) &&
       (!byId("status").value ||
         (marks[c.id] || "new") === byId("status").value) &&
-      [c.q, c.a, c.follow, c.topic, c.code]
+      [c.q, c.a, ...c.steps, c.follow, c.topic, c.code]
         .join(" ")
         .toLocaleLowerCase("ru")
         .includes(query),
@@ -60,13 +67,28 @@ function matchingCards() {
 }
 function answer(c) {
   const block = element("div", undefined, "answer");
-  block.append(element("p", c.a));
+  const shortAnswer = element("p");
+  inline(shortAnswer, c.a);
+  block.append(shortAnswer);
   if (c.code) {
     const sample = element("pre");
     sample.append(element("code", c.code));
     block.append(sample);
   }
-  block.append(element("h4", "Уточнение на интервью"), element("p", c.follow));
+  const steps = element("ol", undefined, "steps");
+  for (const explanation of c.steps) {
+    const step = element("li");
+    inline(step, explanation);
+    steps.append(step);
+  }
+  const follow = element("p");
+  inline(follow, c.follow);
+  block.append(
+    element("h4", "По шагам"),
+    steps,
+    element("h4", "Уточнение на интервью"),
+    follow,
+  );
   const link = element("a", "Документация ↗");
   link.href = c.source;
   link.target = "_blank";
@@ -143,7 +165,10 @@ function list() {
   }
 }
 function topics() {
-  const counts = new Map([["", data[track].length]]);
+  const counts = new Map([
+    ["", data[track].length],
+    [interviewTopic, data[track].filter((c) => c.interviewOrder).length],
+  ]);
   for (const c of data[track])
     counts.set(c.topic, (counts.get(c.topic) || 0) + 1);
   byId("topic").replaceChildren();

@@ -7,7 +7,12 @@
     "a": "Framework — исходная Windows-платформа для приложений, среди которых ASP.NET на System.Web и Web Forms. Из кроссплатформенной ветки .NET Core вырос .NET 5 и последующие версии. ASP.NET Core и EF Core сохранили Core в названии.",
     "code": "",
     "follow": "Достаточно ли поменять TargetFramework при миграции Web Forms? Потребуется также заменить неподдерживаемый веб-стек и проверить библиотеки и привязку к Windows.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/porting/"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/porting/",
+    "steps": [
+      "У проекта с System.Web откройте csproj и найдите целевой Framework и ссылки на Windows-компоненты.",
+      "Для каждого входного HTTP-маршрута определите замену обработчику и конфигурации в ASP.NET Core.",
+      "Соберите перенесённый маршрут под net11.0 и проверьте тот же запрос на целевой ОС."
+    ]
   },
   {
     "id": "dn-sdk",
@@ -17,7 +22,12 @@
     "a": "SDK содержит CLI, компиляторы, MSBuild и среды исполнения. Для framework-dependent веб-приложения достаточно совместимого ASP.NET Core Runtime. На 27.11.2026 текущий SDK — 11.0.100, для net11.0 язык по умолчанию — C# 15.",
     "code": "dotnet --list-sdks\ndotnet --list-runtimes",
     "follow": "Почему версия SDK отличается от 11.0.0? У SDK свой номер с feature band, а 11.0.0 обозначает версию runtime.",
-    "source": "https://dotnet.microsoft.com/en-us/download/dotnet/11.0"
+    "source": "https://dotnet.microsoft.com/en-us/download/dotnet/11.0",
+    "steps": [
+      "На машине сборки dotnet --list-sdks показывает, есть ли компилятор для net11.0.",
+      "В выходном runtimeconfig.json найдите требуемый shared framework приложения.",
+      "На сервере сравните его с dotnet --list-runtimes: наличие Microsoft.NETCore.App само по себе не добавляет Microsoft.AspNetCore.App."
+    ]
   },
   {
     "id": "dn-jit",
@@ -27,7 +37,12 @@
     "a": "При обычной сборке Roslyn создаёт сборку с IL и метаданными. Среда исполнения загружает типы, а JIT компилирует методы по мере необходимости. Tiered compilation может перекомпилировать горячие методы с более дорогими оптимизациями.",
     "code": "",
     "follow": "Почему первый запрос часто медленнее? Помимо JIT влияют создание контейнера, загрузка сборок и установление первых соединений.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/managed-execution-process"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/managed-execution-process",
+    "steps": [
+      "Соберите метод с циклом. В managed-сборке появился IL, который ещё не привязан к набору инструкций целевого CPU.",
+      "При первом вызове обычной JIT-сборки runtime готовит машинный код, и этот вызов может оказаться медленнее следующих.",
+      "В прогретом цикле возможна оптимизированная версия метода. Поэтому замер времени запуска и замер устойчивой пропускной способности проводят отдельно."
+    ]
   },
   {
     "id": "dn-gc",
@@ -37,7 +52,12 @@
     "a": "Сборщик обходит ссылки от корней, включая живые локальные ссылки, статику и GC handles. Недостижимая группа объектов может быть собрана целиком, даже если внутри есть цикл. Поколения позволяют чаще проверять молодые объекты.",
     "code": "",
     "follow": "Может ли управляемая память утекать? Да. Например, долгоживущий издатель событий удерживает подписчика через делегат.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/fundamentals"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/fundamentals",
+    "steps": [
+      "Пусть глобальный список ссылается на заказ, а заказ — на строки. От статического корня достижим весь граф.",
+      "Удалите заказ из списка и завершите использовавший его метод. Если иных корней нет, граф становится доступен для сборки.",
+      "Сборка нужного поколения освобождает место позднее. Уход последней ссылки сам по себе не вызывает GC."
+    ]
   },
   {
     "id": "dn-dispose",
@@ -47,7 +67,12 @@
     "a": "Dispose своевременно освобождает ресурс, например открытый файл, соединение или арендованный буфер. using гарантирует вызов Dispose при выходе из области, в том числе по исключению. await using вызывает DisposeAsync.",
     "code": "await using var stream = File.OpenRead(\"orders.json\");\nvar firstByte = stream.ReadByte();",
     "follow": "Освобождает ли Dispose память управляемого объекта? За её повторное использование отвечает GC. Реализация Dispose отвечает за принадлежащие объекту ресурсы.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/using"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/using",
+    "steps": [
+      "File.OpenRead возвращает объект, которому принадлежит открытый дескриптор файла.",
+      "Если обработка выбросила исключение, управление выходит из области using через сгенерированный finally.",
+      "Dispose закрывает дескриптор, и файл можно снова открыть с несовместимыми параметрами доступа, хотя память объекта ещё может оставаться в куче."
+    ]
   },
   {
     "id": "dn-value",
@@ -57,7 +82,12 @@
     "a": "Присваивание значения структуры копирует её поля. Присваивание переменной класса копирует ссылку, и обе переменные указывают на один объект. Поле ссылочного типа внутри структуры по-прежнему содержит ссылку.",
     "code": "var a = (Count: 1, Names: new List<string>());\nvar b = a;\nb.Count++;\nb.Names.Add(\"Ada\"); // a.Count == 1, a.Names.Count == 1",
     "follow": "Всегда ли структура живёт на стеке? Структура может находиться прямо внутри объекта в куче, в массиве, в регистре или в коробке после boxing.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/value-types"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/value-types",
+    "steps": [
+      "При b = a копируются число 1 и ссылка на список, поэтому теперь существуют два отдельных поля Count.",
+      "b.Count++ меняет число в b. Поле a.Count по-прежнему равно 1.",
+      "b.Names.Add изменяет общий объект списка. Чтение через a.Names тоже возвращает Ada."
+    ]
   },
   {
     "id": "dn-boxing",
@@ -67,7 +97,12 @@
     "a": "При преобразовании значения int к object CLR создаёт объект, содержащий копию значения. При unboxing проверяется точный тип упакованного значения. Промежуточная коробка может добавить нагрузку на GC в горячем цикле.",
     "code": "object item = 42;\nlong widened = (int)item;",
     "follow": "Можно ли напрямую распаковать boxed int в long? Такое приведение бросит InvalidCastException. Сначала распакуйте int, затем выполните числовое преобразование.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/types/boxing-and-unboxing"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/types/boxing-and-unboxing",
+    "steps": [
+      "При присваивании int переменной object создаётся коробка с типом System.Int32 и копией значения.",
+      "Приведение (int)item сверяет тип и извлекает сохранённое значение.",
+      "При дальнейшем присваивании long выполняется числовое расширение. Прямая операция (long)item проверяла бы тип коробки и завершилась бы исключением."
+    ]
   },
   {
     "id": "dn-span",
@@ -77,7 +112,12 @@
     "a": "Span представляет участок памяти с ограниченным временем жизни. Срез строки через AsSpan помогает парсить без выделения подстроки. Memory можно хранить в обычном объекте и передавать между этапами асинхронной операции, пока владелец гарантирует сохранность буфера.",
     "code": "ReadOnlySpan<char> line = \"id=123\".AsSpan();\nint id = int.Parse(line[3..]);",
     "follow": "Можно ли использовать Span в async-методе? Современный C# допускает локальный Span в синхронном участке. Значение нельзя сохранить живым через await.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines",
+    "steps": [
+      "AsSpan создаёт представление символов строки с начальной позицией и длиной.",
+      "Срез [3..] сдвигает начало на символ 1, данные исходной строки сохраняются в том же месте.",
+      "int.Parse читает цифры прямо из среза и возвращает 123. Если участок нужен после await, сохраните Memory или владельца и получите Span после ожидания."
+    ]
   },
   {
     "id": "dn-aot",
@@ -87,7 +127,12 @@
     "a": "При публикации компилятор создаёт нативный исполняемый файл под конкретную платформу. Это уменьшает время старта и снимает потребность в JIT на сервере. Библиотеки, генерирующие IL во время выполнения или динамически находящие типы, требуют проверки совместимости.",
     "code": "dotnet publish -c Release -r linux-x64 -p:PublishAot=true",
     "follow": "Как проверить сериализацию DTO? Подключить source generator System.Text.Json, разобрать предупреждения анализаторов и протестировать именно опубликованный бинарник.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/",
+    "steps": [
+      "Опубликуйте приложение под конкретный RID с PublishAot: анализатор ищет вызовы, которым нужны динамическая генерация кода или недоступные метаданные.",
+      "Для сериализатора зарегистрируйте известные DTO в генерируемом JsonSerializerContext, чтобы код преобразования попал в сборку.",
+      "На целевой платформе запустите опубликованный файл и проверьте реальные запросы, включая редко используемые типы, которые обычный JIT-тест мог пропустить."
+    ]
   },
   {
     "id": "dn-records",
@@ -97,7 +142,12 @@
     "a": "record class генерирует сравнение по значениям членов и поддерживает with для недеструктивного изменения. Копия поверхностная. У вложенного массива сохраняются его собственные правила равенства.",
     "code": "public record Ticket(int Id, string State);\n// В методе:\n// var closed = new Ticket(7, \"open\") with { State = \"closed\" };",
     "follow": "Что произойдёт при изменении списка внутри копии? Оригинал увидит изменение, если обе версии содержат ссылку на один список.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record",
+    "steps": [
+      "Сгенерированное сравнение двух Ticket сопоставляет тип записи и значения Id и State.",
+      "Выражение with создаёт копию и заменяет State. У исходного экземпляра значение остаётся прежним.",
+      "Если добавить свойство List<string>, при копировании переносится ссылка. Изменение содержимого списка увидят обе записи."
+    ]
   },
   {
     "id": "dn-null",
@@ -107,7 +157,12 @@
     "a": "int? — это Nullable<int> с признаком наличия значения. Для ссылочных типов аннотация string? помогает статическому анализу потока. Оператор ! подавляет предупреждение компилятора и сохраняет исходное значение во время выполнения.",
     "code": "static string Normalize(string? name) => name?.Trim() ?? \"Гость\";",
     "follow": "Как обработать отсутствующее значение на границе API? Проверить аргумент или явно выбрать значение по умолчанию до разыменования.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/nullable-references"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/nullable-references",
+    "steps": [
+      "При получении string? компилятор помечает значение как потенциально пустое.",
+      "Выражение name?.Trim() вызывает Trim только для существующей строки. Для null результатом становится null.",
+      "Оператор ?? подставляет строку Гость. Замена на name!.Trim() лишь убрала бы предупреждение и могла бы привести к исключению."
+    ]
   },
   {
     "id": "dn-pattern",
@@ -117,7 +172,12 @@
     "a": "В switch expression ветви проверяются сверху вниз. Реляционные и логические шаблоны подходят для диапазонов. Финальная ветвь задаёт поведение для остальных значений.",
     "code": "static string Bucket(int ms) => ms switch\n{\n    < 0 => throw new ArgumentOutOfRangeException(nameof(ms)),\n    <= 100 => \"fast\",\n    _ => \"slow\"\n};",
     "follow": "Почему порядок важен? Более широкая проверка может перехватить значение. Компилятор также обнаруживает некоторые недостижимые ветви.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/patterns"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/patterns",
+    "steps": [
+      "Подайте -1: первая ветвь совпадает и немедленно выбрасывает исключение.",
+      "Для 100 первая проверка ложна, вторая включает верхнюю границу, результат fast.",
+      "Для 101 обе проверки ложны. Ветвь _ даёт slow и делает обработку оставшихся значений явной."
+    ]
   },
   {
     "id": "dn-collection15",
@@ -127,7 +187,12 @@
     "a": "Collection expression получает тип из контекста. Первый элемент with(...) передаёт аргумент конструктору или фабрике. Spread .. добавляет элементы из другого источника. Здесь comparer определяет и хеширование, и равенство ключей.",
     "code": "string[] names = [\"GET\", \"get\"];\nHashSet<string> verbs = [with(StringComparer.OrdinalIgnoreCase), .. names, \"POST\"];",
     "follow": "Каков результат примера? Множество содержит два элемента. Сравнение OrdinalIgnoreCase объединяет разные варианты регистра ключа.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15",
+    "steps": [
+      "Целевой тип HashSet<string> задаёт вид коллекции, а with передаёт OrdinalIgnoreCase её конструктору.",
+      "При переносе элементов через .. names первая строка GET добавляется, а get совпадает с ней по правилам множества.",
+      "POST создаёт второй ключ. Проверьте Count == 2 и Contains(\"post\") == true."
+    ]
   },
   {
     "id": "dn-union15",
@@ -137,7 +202,12 @@
     "a": "Union перечисляет допустимые типы вариантов. Функция может вернуть доменный результат, а вызывающий код разобрать его по типу через pattern matching. Добавление нового варианта требует пересмотреть обработку результатов.",
     "code": "public record Found(int Id);\npublic record Missing(string Key);\npublic union Lookup(Found, Missing);",
     "follow": "Когда сохранить исключения? Для неожиданных сбоев инфраструктуры. Отсутствие записи может быть обычной веткой доменной логики.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15",
+    "steps": [
+      "Объявите два разных доменных типа: Found хранит числовой ID, Missing — ключ запроса.",
+      "Поиск возвращает Lookup, например из Found(7). У вызывающего кода есть результат с одним конкретным вариантом.",
+      "Проверка result is Found f открывает доступ к f.Id в этой ветви. Для Missing отдельно используется значение Key."
+    ]
   },
   {
     "id": "dn-extensions",
@@ -147,7 +217,12 @@
     "a": "Начиная с C# 14, блок extension в статическом классе задаёт получателя и позволяет объявлять вычисляемые свойства. Потребитель подключает пространство имён и обращается к свойству обычным способом.",
     "code": "public static class DurationExtensions\n{\n    extension(TimeSpan elapsed)\n    {\n        public bool IsOverBudget => elapsed > TimeSpan.FromSeconds(2);\n    }\n}",
     "follow": "Можно ли хранить там новое поле каждого экземпляра? Блок расширяет доступные операции. Состояние исходного объекта сохраняет его собственный тип.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/extension-methods"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/extension-methods",
+    "steps": [
+      "Параметр extension(TimeSpan elapsed) задаёт тип, для которого компилятор ищет свойство.",
+      "Импортируйте пространство имён класса и обратитесь к TimeSpan.FromSeconds(3).IsOverBudget.",
+      "Getter сравнит исходное значение с двумя секундами и вернёт true. Добавочная память в TimeSpan для этого не выделяется."
+    ]
   },
   {
     "id": "dn-interface",
@@ -157,7 +232,12 @@
     "a": "Интерфейс определяет контракт, который могут реализовать типы из разных иерархий. Абстрактный класс удобен для общего состояния, конструкторов и защищённых реализаций. Класс может реализовать несколько интерфейсов и наследовать один базовый класс.",
     "code": "",
     "follow": "Как это проявляется в DI? Сервис принимает интерфейс через конструктор. Контейнер подставляет реализацию, а тест может передать собственную.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/interfaces"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/interfaces",
+    "steps": [
+      "Выделите действие, например чтение каталога, в интерфейс, который принимает обработчик.",
+      "Реальный репозиторий и тестовая реализация предоставляют тот же контракт. Их можно передать одному конструктору обработчика.",
+      "Если нескольким реализациям нужен общий защищённый алгоритм и состояние, вынесите эту часть в базовый класс, оставив публичный контракт прежним."
+    ]
   },
   {
     "id": "dn-generic",
@@ -167,7 +247,12 @@
     "a": "Ограничение задаёт возможности T, доступные компилятору внутри обобщённого метода. Оно проверяется при использовании типа. Например, generic math позволяет выразить сложение для разных числовых типов через статические члены интерфейса.",
     "code": "using System.Numerics;\n\nstatic T Twice<T>(T number) where T : INumber<T> => number + number;",
     "follow": "Зачем не использовать dynamic? Ошибка неподдерживаемой операции тогда обнаружится при исполнении. Ограничение делает контракт частью сигнатуры.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/generics/math"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/generics/math",
+    "steps": [
+      "Ограничение INumber<T> сообщает компилятору, что оператор сложения доступен для двух T.",
+      "При Twice(3) выводится T = int. Операция даёт int со значением 6.",
+      "При Twice(1.5m) используется десятичное сложение и возвращается 3.0m. Для string ограничение отклонит вызов при сборке."
+    ]
   },
   {
     "id": "dn-variance",
@@ -177,7 +262,12 @@
     "a": "У IEnumerable<out T> параметр ковариантен. Потребитель читает строки там, где допускается объект. Контравариантный Action<in T> работает в обратную сторону. Вариантность применяется к ссылочным типам.",
     "code": "IEnumerable<string> names = [\"Ada\"];\nIEnumerable<object> items = names;",
     "follow": "Почему такое преобразование запрещено для List<string>? Через ссылку List<object> кто-то смог бы записать объект другого типа в список строк.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/generics/covariance-and-contravariance"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/generics/covariance-and-contravariance",
+    "steps": [
+      "Источник IEnumerable<string> обещает вернуть строку при чтении Current.",
+      "Код, принимающий IEnumerable<object>, может сохранить строку в object. Записать значение обратно через IEnumerable нельзя.",
+      "List<object> допускает Add(new object()). Если бы в него преобразовывался List<string>, эта запись нарушила бы обещанный тип элементов."
+    ]
   },
   {
     "id": "dn-exception",
@@ -187,7 +277,12 @@
     "a": "Внутри catch используйте throw без аргумента. throw ex меняет точку, с которой стек видит повторный выброс. Добавляя контекст в новое исключение, передайте исходное как InnerException.",
     "code": "try { return File.ReadAllText(path); }\ncatch (IOException ex)\n{\n    throw new IOException($\"Не удалось прочитать {path}\", ex);\n}",
     "follow": "Где логировать? На границе, которая обрабатывает сбой, чтобы один отказ не размножался в логах каждого слоя.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/exceptions/best-practices-for-exceptions"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/exceptions/best-practices-for-exceptions",
+    "steps": [
+      "File.ReadAllText получает сбой ввода-вывода. Созданное IOException содержит стек места ошибки.",
+      "В catch добавьте путь в сообщение нового исключения и сохраните ex как InnerException.",
+      "В лог попадут внешний контекст и исходная цепочка. Если дополнительный контекст не нужен, throw; продолжает исходное исключение."
+    ]
   },
   {
     "id": "dn-listset",
@@ -197,7 +292,12 @@
     "a": "List хранит упорядоченные элементы с доступом по индексу. HashSet хранит уникальные значения. Dictionary связывает ключ со значением. При хорошем распределении хеша поиск в двух последних коллекциях в среднем занимает O(1).",
     "code": "var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);\nforeach (var word in new[] { \"Go\", \"go\" })\n    counts[word] = counts.GetValueOrDefault(word) + 1;",
     "follow": "Можно ли менять поля ключа после вставки? Если поле участвует в GetHashCode или Equals, поиск может перестать находить запись.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/collections/selecting-a-collection-class"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/collections/selecting-a-collection-class",
+    "steps": [
+      "Для первого Go словарь не находит ключ и GetValueOrDefault возвращает 0. Записывается 1.",
+      "Следующее go попадает в ту же группу сравнения благодаря OrdinalIgnoreCase. Обнаруживается значение 1.",
+      "Обновление сохраняет 2 у единственного ключа. Для аналогичной задачи с List пришлось бы искать подходящий элемент последовательным просмотром."
+    ]
   },
   {
     "id": "dn-lazy",
@@ -207,7 +307,12 @@
     "a": "Where и Select обычно создают ленивый конвейер. Перебор запускает его, повторный перебор может заново читать источник и выполнять предикат. ToArray материализует моментальный результат.",
     "code": "List<int> sizes = [2, 8];\nvar large = sizes.Where(n => n > 5);\nsizes.Add(10);\nConsole.WriteLine(string.Join(\", \", large)); // 8, 10",
     "follow": "Всегда ли ленивый оператор выдаёт первый элемент сразу? OrderBy должен прочитать и упорядочить источник перед выдачей отсортированного результата.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/linq/deferred-execution-lazy-evaluation"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/linq/deferred-execution-lazy-evaluation",
+    "steps": [
+      "Сразу после Where в large хранится описание перебора; проверки элементов ещё не выполнялись.",
+      "После sizes.Add(10) исходный список уже содержит три числа.",
+      "string.Join начинает перебор. Предикат проверяет обновлённый источник, поэтому результат включает 8 и 10."
+    ]
   },
   {
     "id": "dn-queryable",
@@ -217,7 +322,12 @@
     "a": "LINQ to Objects вызывает делегаты над элементами процесса. IQueryable строит дерево выражения, которое провайдер может перевести, например, в SQL. Материализация заканчивает построение запроса.",
     "code": "",
     "follow": "Что меняет AsEnumerable перед Where при чтении из EF? Следующие операторы выбираются из Enumerable. Условия могут начать выполняться на клиенте после передачи строк.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/linq/standard-query-operators/"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/linq/standard-query-operators/",
+    "steps": [
+      "В запросе db.Orders.Where(...) провайдер получает выражение с полем и условием, которое может перевести в WHERE.",
+      "Вызов ToListAsync отправляет SQL и материализует строки. До него добавление Take обычно меняет SQL.",
+      "Если AsEnumerable стоит перед Where, фильтр становится делегатом процесса. Сравните объём переданных строк и SQL в журнале."
+    ]
   },
   {
     "id": "dn-single",
@@ -227,7 +337,12 @@
     "a": "FirstOrDefault возвращает первый элемент или default при пустой выборке. SingleOrDefault дополнительно проверяет, что подходящий элемент единственный, и сообщает о дубликате исключением.",
     "code": "",
     "follow": "Гарантирует ли SingleOrDefault уникальность email при конкурентной записи? Инвариант обеспечивает уникальный индекс в базе. Проверка чтения только выявит уже существующую проблему.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.enumerable.singleordefault"
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.enumerable.singleordefault",
+    "steps": [
+      "Для пустого источника SingleOrDefault возвращает default; для int это 0, что может совпасть с реальными данными.",
+      "При одном совпадении метод возвращает найденное значение.",
+      "При втором совпадении SingleOrDefault сигнализирует об ошибке, тогда как FirstOrDefault мог бы завершиться уже на первом."
+    ]
   },
   {
     "id": "dn-delegates",
@@ -237,7 +352,12 @@
     "a": "Делегат хранит вызываемые методы. Событие позволяет внешнему коду подписаться и отписаться. Запуск делегата для обычного field-like event контролирует сам издатель.",
     "code": "public class Feed\n{\n    public event Action<int>? Received;\n    public void Publish(int id) => Received?.Invoke(id);\n}",
     "follow": "Почему подписку нужно снимать? Издатель может жить дольше подписчика. Его список обработчиков сохранит ссылку на подписчика.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/events/"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/events/",
+    "steps": [
+      "Оператор += добавляет к списку вызовов делегат с методом и, для обычного instance-метода, ссылкой на получателя.",
+      "Publish вызывает подписчиков из этого списка. Если издатель долгоживущий, подписчик остаётся достижим через него.",
+      "Оператор -= с тем же обработчиком удаляет подписку. После освобождения остальных ссылок подписчик становится доступен GC."
+    ]
   },
   {
     "id": "dn-await",
@@ -247,7 +367,12 @@
     "a": "Async-метод выполняется синхронно до первого незавершённого await. Затем сохраняется состояние, и управление возвращается вызывающему коду. На время асинхронного сетевого ввода-вывода поток для ожидания обычно не нужен.",
     "code": "static async Task<int> SizeAsync(HttpClient http, Uri uri, CancellationToken ct)\n{\n    var bytes = await http.GetByteArrayAsync(uri, ct);\n    return bytes.Length;\n}",
     "follow": "Что если Task уже завершена? Метод может продолжить работу синхронно, без передачи управления планировщику.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/async-scenarios"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/async-scenarios",
+    "steps": [
+      "SizeAsync вызывает GetByteArrayAsync и получает задачу чтения.",
+      "Если ответ ещё идёт, состояние метода сохраняется, и вызывающий код получает незавершённую Task<int>.",
+      "Когда байты готовы, продолжение читает Length и завершает эту Task<int>. При уже готовых данных приостановки могло вовсе не быть."
+    ]
   },
   {
     "id": "dn-taskrun",
@@ -257,7 +382,12 @@
     "a": "Заблокированный вызов продолжает занимать поток пула. Дополнительная постановка в очередь увеличивает накладные расходы. Используйте асинхронный API драйвера или клиента по всей цепочке.",
     "code": "",
     "follow": "Когда Task.Run уместен? Для вычислений в UI-приложении, чтобы сохранить отзывчивость. На сервере отдельно оценивают бюджет CPU и степень параллелизма.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/best-practices"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/best-practices",
+    "steps": [
+      "Запрос занимает рабочий поток ASP.NET Core и ставит блокирующий вызов в Task.Run.",
+      "Во время ожидания освобождается поток обработчика, но синхронный вызов уже занимает другой поток пула.",
+      "Под параллельной нагрузкой число таких ожидающих потоков растёт. У асинхронного сетевого API ожидание может проходить без отдельного занятого потока."
+    ]
   },
   {
     "id": "dn-whenall",
@@ -267,7 +397,12 @@
     "a": "Получите задачи для независимых запросов и передайте их в Task.WhenAll. Для Task<T> массив результатов соответствует порядку исходных задач. WhenAll завершается после завершения всех входных задач.",
     "code": "static Task<string[]> FetchAsync(HttpClient http, Uri[] uris, CancellationToken ct)\n    => Task.WhenAll(uris.Select(uri => http.GetStringAsync(uri, ct)));",
     "follow": "Что будет при нескольких сбоях? await обычно выбрасывает одно исключение. Полный набор доступен через Exception.InnerExceptions завершившейся faulted-задачи WhenAll.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.whenall"
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.whenall",
+    "steps": [
+      "При перечислении uris.Select вызывается GetStringAsync для каждого адреса. Запросы уже запущены до ожидания результата.",
+      "Второй запрос может завершиться первым. WhenAll остаётся незавершённой, пока есть хотя бы один незавершённый вход.",
+      "При полном успехе элемент с индексом 0 относится к первому URI. При сбое проверьте Exception агрегирующей задачи после её завершения."
+    ]
   },
   {
     "id": "dn-cancel",
@@ -277,7 +412,12 @@
     "a": "Minimal API привязывает CancellationToken к RequestAborted. Передавайте его в I/O, а в длинном CPU-цикле периодически вызывайте ThrowIfCancellationRequested. Отмена кооперативна и зависит от поддержки нижележащей операции.",
     "code": "using var deadline = CancellationTokenSource.CreateLinkedTokenSource(requestAborted);\ndeadline.CancelAfter(TimeSpan.FromSeconds(2));\nawait http.GetStringAsync(uri, deadline.Token);",
     "follow": "Нужен также дедлайн в две секунды? Свяжите входной токен с собственным CancellationTokenSource и настройте CancelAfter.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads",
+    "steps": [
+      "Связанный источник получает отмену и от клиента, и от собственного таймера.",
+      "CancelAfter ставит таймер, а тот же токен передаётся в GetStringAsync для ожидания ответа.",
+      "Если сработала отмена до окончания чтения, вызывающий код получает OperationCanceledException. Сервер на другой стороне при этом уже мог выполнить свою операцию."
+    ]
   },
   {
     "id": "dn-valuetask",
@@ -287,7 +427,12 @@
     "a": "Он может содержать уже готовый результат без выделения отдельной задачи. Выигрыш характерен для часто синхронно завершающегося горячего пути. Увеличенный размер структуры и ограничения потребителя делают измерение обязательным.",
     "code": "",
     "follow": "Можно ли await-ить один ValueTask дважды? В общем случае потребитель ожидает его один раз. Для повторного ожидания один раз вызовите AsTask и сохраните Task.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.valuetask-1"
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.valuetask-1",
+    "steps": [
+      "При попадании в кэш метод может вернуть готовый ValueTask<T> с результатом прямо в структуре.",
+      "При промахе он возвращает значение, представляющее ещё идущую операцию. Один await корректен для обоих путей.",
+      "Когда нескольким потребителям необходим один результат, один раз преобразуйте исходное значение через AsTask и раздайте полученную Task."
+    ]
   },
   {
     "id": "dn-locking",
@@ -297,7 +442,12 @@
     "a": "Инкремент состоит из чтения, сложения и записи. Операции двух потоков могут потерять одно обновление. Для независимого счётчика подходит Interlocked.Increment, для инварианта между несколькими полями нужен общий механизм синхронизации.",
     "code": "public class Metrics\n{\n    private long requests;\n    public long Record() => Interlocked.Increment(ref requests);\n}",
     "follow": "Как ограничить конкурентный доступ при await? SemaphoreSlim.WaitAsync допускает асинхронное ожидание. После успешного входа верните разрешение в finally.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.interlocked"
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.interlocked",
+    "steps": [
+      "Поток A читает counter = 5 и рассчитывает 6; поток B до записи A тоже читает 5.",
+      "Оба записывают 6. Два вызова дали прирост на единицу, хотя каждое чтение видело корректное значение.",
+      "Interlocked.Increment связывает чтение и обновление в одну атомарную операцию. При двух инкрементах итог 7."
+    ]
   },
   {
     "id": "dn-channel",
@@ -307,7 +457,12 @@
     "a": "Bounded Channel ограничивает число ожидающих элементов. В режиме Wait запись асинхронно ожидает свободную ячейку. Завершение writer даёт reader возможность дочитать остаток и выйти.",
     "code": "using System.Threading.Channels;\n\nvar queue = Channel.CreateBounded<int>(64);\nawait queue.Writer.WriteAsync(42);\nqueue.Writer.Complete();\nawait foreach (int id in queue.Reader.ReadAllAsync()) Console.WriteLine(id);",
     "follow": "Что задаёт ёмкость? Баланс допустимой задержки и памяти. Буфер сглаживает всплеск и лишь временно компенсирует постоянный дефицит пропускной способности.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/channels"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/channels",
+    "steps": [
+      "Пока в bounded-канале есть место, WriteAsync помещает элементы в буфер.",
+      "При заполнении и режиме Wait очередная запись ждёт. Когда reader забирает один элемент, появляется возможность завершить запись.",
+      "После Complete новые записи закрыты. ReadAllAsync выдаёт остаток и заканчивает перечисление, если канал завершился успешно."
+    ]
   },
   {
     "id": "dn-stream",
@@ -317,7 +472,12 @@
     "a": "IAsyncEnumerable<T> позволяет асинхронно запрашивать очередной элемент через await foreach. Это сокращает буферизацию для больших потоков, пока нижележащий источник тоже читает порциями.",
     "code": "static async IAsyncEnumerable<string> Lines(StreamReader reader,\n    [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)\n{\n    while (await reader.ReadLineAsync(ct) is { } line)\n        yield return line;\n}",
     "follow": "Как отменить чтение? Передайте токен источнику либо используйте WithCancellation. Пользовательский async-итератор может получить токен перебора через EnumeratorCancellation.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/generate-consume-asynchronous-stream"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/generate-consume-asynchronous-stream",
+    "steps": [
+      "Первый MoveNextAsync выполняет код итератора до ReadLineAsync и ждёт строку.",
+      "Получив строку, yield return передаёт её потребителю и сохраняет позицию в итераторе.",
+      "Следующая строка запрашивается при следующем MoveNextAsync. На конце файла ReadLineAsync вернёт null и перечисление завершится."
+    ]
   },
   {
     "id": "dn-starve",
@@ -327,7 +487,13 @@
     "a": "Ищите блокирующие .Result, Wait(), мониторы и синхронное I/O. Когда занятые рабочие потоки ждут, продолжения копятся в очереди. Сопоставьте рост очереди, числа потоков и задержки, затем снимите стеки.",
     "code": "",
     "follow": "Исправит ли ConfigureAwait(false) блокирующий код? Он управляет захватом контекста продолжения. Заблокированный ожидающий поток остаётся занят.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-threadpool-starvation"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-threadpool-starvation",
+    "steps": [
+      "Снимите метрики при росте нагрузки: число потоков и очередь увеличиваются, а CPU может оставаться свободным.",
+      "Снимите стеки нескольких рабочих потоков. Повторяющиеся Wait или Result укажут, какое ожидание удерживает воркеры.",
+      "Уберите блокировку на найденном участке и повторите тот же профиль нагрузки. Сравните p95, очередь и число потоков после прогрева."
+    ],
+    "interviewOrder": 7
   },
   {
     "id": "dn-middleware",
@@ -337,7 +503,12 @@
     "a": "Компонент может выполнить код до и после next, изменить ответ или завершить конвейер. Обработчик исключений ставят до компонентов, ошибки которых он должен поймать. Аутентификация устанавливает пользователя до проверки авторизации.",
     "code": "app.Use(async (context, next) =>\n{\n    context.Response.Headers[\"X-Request-Id\"] = context.TraceIdentifier;\n    await next(context);\n});",
     "follow": "Что происходит после отправки заголовков? Код выше по стеку ещё может выполняться, но изменить статус и уже отправленные заголовки поздно.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/middleware/"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/middleware/",
+    "steps": [
+      "Проследите GET /audit. Middleware добавляет X-Request-Id в заголовки ответа и вызывает next. Запрос переходит к следующим компонентам.",
+      "Если проверка доступа завершает запрос с 403, обработчик маршрута уже не запускается. Управление возвращается к компонентам, которые ранее вызвали next.",
+      "Проверьте заголовок у ответа 403. Если он пропал после переноса middleware ниже авторизации, причина в раннем завершении конвейера."
+    ]
   },
   {
     "id": "dn-di",
@@ -347,7 +518,12 @@
     "a": "Transient создаётся при каждом разрешении. Scoped переиспользуется в пределах области, обычно запроса. Singleton живёт в корневом контейнере и может одновременно обслуживать несколько потоков.",
     "code": "builder.Services.AddScoped<OrderService>();\nbuilder.Services.AddSingleton<TimeProvider>(TimeProvider.System);",
     "follow": "Что будет, если внедрить scoped-сервис в singleton? Появится зависимость с захваченным временем жизни. Для отдельной операции создайте область через IServiceScopeFactory.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/service-lifetimes"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/service-lifetimes",
+    "steps": [
+      "Представьте запрос оформления заказа. И контроллер, и обработчик платежа запрашивают OrderService в одной области DI.",
+      "При AddScoped оба получают один экземпляр. Следующий HTTP-запрос получит свой OrderService, а зарегистрированный как singleton TimeProvider останется общим.",
+      "Добавьте в OrderService идентификатор экземпляра и сопоставьте его с ID запроса. Разные ID сервиса внутри одного запроса укажут на transient-регистрацию или дополнительную область."
+    ]
   },
   {
     "id": "dn-binding",
@@ -357,7 +533,12 @@
     "a": "Значение из шаблона маршрута может привязаться по имени, простые параметры также читаются из query. Зарегистрированные сервисы разрешаются из DI, а DTO для POST обычно десериализуется из JSON. Явные атрибуты устраняют неоднозначность.",
     "code": "app.MapGet(\"/orders/{id:int}\", (int id, bool? details) =>\n    TypedResults.Ok(new { id, details = details ?? false }));",
     "follow": "Что случится с /orders/abc в этом маршруте? Ограничение int исключает endpoint из выбора, поэтому при отсутствии других совпадений вернётся 404.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding",
+    "steps": [
+      "Для GET /orders/7?details=true маршрутизатор сопоставляет сегмент 7 с ограничением {id:int}.",
+      "До вызова обработчика привязка параметров превращает 7 в int, а true в bool. Если details отсутствует, выражение details ?? false задаёт значение по умолчанию.",
+      "Сравните /orders/nope и /orders/7?details=nope. Первый запрос при единственном таком маршруте даст 404, второй в обычной production-конфигурации даст 400 при разборе query."
+    ]
   },
   {
     "id": "dn-status",
@@ -367,7 +548,12 @@
     "a": "При успешном POST удобно вернуть 201 с Location созданной сущности. Ошибки ввода удобно передавать единым форматом ValidationProblem. Контракт должен согласованно различать ошибки клиента, конфликт состояния и сбой сервера.",
     "code": "app.MapPost(\"/labels\", (Label input) => TypedResults.Created($\"/labels/{input.Id}\", input));\n// Объявление DTO после top-level statements\npublic record Label(int Id, string Name);",
     "follow": "Как вернуть именованный сценарий ошибки в тесте? TypedResults предоставляет конкретные типы результатов. Код обработчика можно проверять независимо от сетевого сервера.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/responses"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/responses",
+    "steps": [
+      "Клиент отправляет корректную метку с ID 7. В рабочем сервисе сначала проверьте данные и завершите запись в хранилище.",
+      "TypedResults.Created формирует HTTP 201 и Location со значением /labels/7. Сам вызов Created только строит ответ, сохранение должно выполнить приложение.",
+      "Проверьте статус и запросите ресурс по Location. Так интеграционный тест обнаружит ошибку, при которой API объявил о создании, но читать ещё нечего."
+    ]
   },
   {
     "id": "dn-auth",
@@ -377,7 +563,12 @@
     "a": "Аутентификация устанавливает личность и проверяет учётные данные. Авторизация решает, может ли пользователь выполнить действие. В типичном bearer API challenge означает 401, а запрет уже аутентифицированному пользователю — 403.",
     "code": "// При настроенной схеме аутентификации\nbuilder.Services.AddAuthorization(o => o.AddPolicy(\"Audit\", p => p.RequireRole(\"Auditor\")));\n// После builder.Build()\napp.MapGet(\"/audit\", () => \"ok\").RequireAuthorization(\"Audit\");",
     "follow": "Достаточно ли проверить роль на endpoint для доступа к чужому заказу? Нужна также проверка владельца или иной ресурсной политики.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies",
+    "steps": [
+      "Пусть GET /audit требует роль Auditor. Сначала bearer handler обрабатывает учётные данные и создаёт ClaimsPrincipal для корректного токена.",
+      "При пустом токене политика инициирует challenge. С действительным токеном пользователя без нужной роли политика запрещает доступ уже установленной личности.",
+      "Проверьте три запроса. Без токена ожидается 401, с токеном без роли — 403, с ролью Auditor — 200. По месту расхождения различайте настройку схемы и policy."
+    ]
   },
   {
     "id": "dn-options",
@@ -387,7 +578,12 @@
     "a": "Привяжите секцию к типизированным options, зарегистрируйте валидатор и ValidateOnStart. Иначе ошибка часто всплывает лишь при первом создании options. Источники конфигурации с более высоким приоритетом могут переопределять значения.",
     "code": "builder.Services.AddOptions<QueueOptions>()\n    .BindConfiguration(\"Queue\")\n    .Validate(o => o.Capacity > 0, \"Capacity должна быть положительной\")\n    .ValidateOnStart();\n// Тип в отдельном файле\npublic sealed class QueueOptions { public int Capacity { get; set; } }",
     "follow": "Как читать изменяемые настройки в singleton? IOptionsMonitor<T> предоставляет CurrentValue и уведомления, если провайдер конфигурации поддерживает перезагрузку.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/options"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/options",
+    "steps": [
+      "В appsettings задано Queue:Capacity=50, а в окружении сервиса Queue__Capacity=0. При стандартном порядке провайдеров итоговая ёмкость равна нулю.",
+      "ValidateOnStart запускает проверку при старте host. Предикат Capacity > 0 отвергает значение, и приложение завершает запуск ошибкой OptionsValidationException.",
+      "Проверьте в логе имя options и текст правила, затем исправьте переменную окружения. Простая правка JSON при сохраняющемся переопределении результата не изменит."
+    ]
   },
   {
     "id": "dn-httpclient",
@@ -397,7 +593,12 @@
     "a": "Соединения переиспользуются через пул обработчика. Частое уничтожение отдельных пулов повышает расходы на соединения и давление на доступные порты. Используйте клиентов фабрики с пулом handler либо долгоживущий клиент с PooledConnectionLifetime.",
     "code": "builder.Services.AddHttpClient(\"catalog\", c =>\n{\n    c.BaseAddress = new Uri(\"https://catalog.example/\");\n    c.Timeout = TimeSpan.FromSeconds(3);\n});",
     "follow": "Зачем ограничивать время жизни соединения? Клиент сможет периодически открывать новые соединения и учитывать изменения DNS.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory",
+    "steps": [
+      "Десять запросов к каталогу используют клиентов, созданных через CreateClient(\"catalog\"). Фабрика задаёт каждому общий BaseAddress и таймаут.",
+      "Пока переиспользуется один handler, запросы могут брать соединения из его пула. Освобождение короткоживущего клиента фабрики сохраняет возможность повторно использовать handler.",
+      "В нагрузочном тесте сравните новые TCP-соединения и длительность запросов при одинаковом трафике. Если соединений много, проверьте частоту создания handler, адрес назначения и ответные заголовки сервера."
+    ]
   },
   {
     "id": "dn-background",
@@ -407,7 +608,12 @@
     "a": "BackgroundService зарегистрирован как singleton. На каждую единицу работы создайте область и разрешите из неё scoped-зависимости. Завершите все операции до освобождения области и передавайте stoppingToken вниз.",
     "code": "// В ExecuteAsync фонового сервиса с полем scopes типа IServiceScopeFactory\nawait using var scope = scopes.CreateAsyncScope();\nvar worker = scope.ServiceProvider.GetRequiredService<OrderWorker>();\nawait worker.ProcessAsync(stoppingToken);",
     "follow": "Можно ли передать в очередь HttpContext запроса? Контекст принадлежит активному запросу. Скопируйте нужные значения или идентификатор задания.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/scoped-service"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/scoped-service",
+    "steps": [
+      "Фоновый сервис получает первое сообщение очереди. На время его обработки создайте scope и извлеките из этого scope OrderWorker со своим DbContext.",
+      "Дождитесь ProcessAsync, передавая stoppingToken. Выход из await using освобождает зависимости после завершения работы. Для следующего сообщения создаётся новая область.",
+      "В логах двух итераций сравните идентификаторы DbContext. Один контекст, переживающий обе итерации, объясняет накопление записей в трекере или неожиданно устаревшие данные."
+    ]
   },
   {
     "id": "dn-cache",
@@ -417,7 +623,12 @@
     "a": "Каждый процесс хранит свои значения и собственную политику вытеснения. Запросы к разным репликам могут видеть разный кэш. Распределённый кэш разделяет данные, но добавляет сеть, сериализацию и отдельный режим отказа.",
     "code": "",
     "follow": "Как подбирать TTL? Исходя из допустимой устарелости и стоимости промаха. Для горячего ключа учитывают массовое одновременное перестроение.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/performance/caching/distributed"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/performance/caching/distributed",
+    "steps": [
+      "Обе реплики закэшировали цену 100. Первая реплика приняла изменение цены на 120, обновила БД и удалила свою запись из IMemoryCache.",
+      "Следующее чтение на первой реплике загрузит 120. Вторая может по-прежнему возвращать 100 до истечения TTL или собственной инвалидации.",
+      "Проверьте обе реплики напрямую и добавьте к метрикам cache hit имя экземпляра. По результату выберите допустимый TTL либо общую схему обновления кэша."
+    ]
   },
   {
     "id": "dn-logs",
@@ -427,7 +638,12 @@
     "a": "Шаблон сообщения сохраняет имена полей отдельно от текста. Хранилище может группировать события по шаблону и искать по OrderId. Идентификатор трассы связывает работу нескольких сервисов в рамках запроса.",
     "code": "logger.LogInformation(\"Заказ {OrderId} принят за {ElapsedMs} мс\", orderId, elapsedMs);",
     "follow": "Где измерять задержку запросов? Гистограмма метрики помогает видеть распределение, трасса детализирует путь отдельного запроса, а лог описывает конкретное событие.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/logging"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/logging",
+    "steps": [
+      "В запросе обработки заказа 17 прошло 42 мс. Передайте 17 и 42 в аргументы шаблона с именами OrderId и ElapsedMs.",
+      "Провайдер, сохраняющий структурированные поля, получает числовые значения отдельно от текста. Другие заказы используют тот же шаблон сообщения.",
+      "Найдите события по полю OrderId=17 и сравните ElapsedMs с соседними запросами. Если доступны только строки, проверьте форматтер и экспорт полей в хранилище."
+    ]
   },
   {
     "id": "dn-retry",
@@ -437,7 +653,12 @@
     "a": "Если сервер успел сохранить изменения, а ответ потерялся, повтор POST может записать их ещё раз. Введите ключ идемпотентности и атомарно связывайте его с результатом операции. У повторов должны быть лимит, пауза и общий бюджет времени.",
     "code": "",
     "follow": "Когда полезен circuit breaker? При устойчивом отказе зависимости он временно прекращает новые попытки, а затем ограниченно проверяет восстановление.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience",
+    "steps": [
+      "Клиент отправил POST /charges с ключом операции K. Сервер подтвердил транзакцию в БД, но соединение оборвалось до доставки ответа.",
+      "Клиент повторяет запрос с тем же K. Уникальный ключ и атомарно сохранённый результат позволяют вернуть прежнюю квитанцию. Даже конкурентная попытка не должна провести платёж дважды.",
+      "В тесте оборвите ответ после фиксации и повторите POST. Сверьте число проводок и ID в квитанции, а по логам увидите две попытки одной операции."
+    ]
   },
   {
     "id": "dn-context",
@@ -447,7 +668,12 @@
     "a": "Контекст объединяет работу с моделью и отслеживание изменений в рамках одной единицы работы. Долгоживущий контекст накапливает сущности и может возвращать уже отслеживаемые экземпляры. Обычно область ограничивают запросом или задачей.",
     "code": "",
     "follow": "Можно ли запустить два запроса с Task.WhenAll на одном контексте? Одновременные операции на одном DbContext не поддерживаются. Выполняйте их последовательно или используйте отдельные контексты.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/"
+    "source": "https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/",
+    "steps": [
+      "В рамках одного запроса загрузите заказ 7 и измените статус. Контекст хранит сущность, её ключ и значения, нужные для обнаружения изменений.",
+      "SaveChanges формирует UPDATE и после успешной записи принимает новое состояние. Другой запрос получает собственный DbContext с отдельным трекером.",
+      "При неожиданном росте памяти измерьте ChangeTracker.Entries().Count() между единицами работы. Постоянный рост у фонового обработчика — повод проверить границу жизни контекста."
+    ]
   },
   {
     "id": "dn-tracking",
@@ -457,7 +683,12 @@
     "a": "Для чтения без последующего изменения tracking часто избыточен. Проекция только необходимых полей также уменьшает объём данных из СУБД. Если результат состоит только из скаляров или DTO без сущностей, отслеживать в нём нечего.",
     "code": "var page = await db.Orders.OrderBy(o => o.Id)\n    .Select(o => new { o.Id, o.Total })\n    .Take(20).ToListAsync(ct);",
     "follow": "Что делает AsNoTrackingWithIdentityResolution? Во время материализации сохраняет идентичность повторяющихся сущностей, не добавляя их в основной change tracker контекста.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/querying/tracking"
+    "source": "https://learn.microsoft.com/en-us/ef/core/querying/tracking",
+    "steps": [
+      "Страница заказов показывает ID и сумму двадцати строк. Select формирует проекцию из двух скаляров перед Take и ToListAsync.",
+      "Провайдер выбирает только нужные столбцы. Полученные объекты результата не содержат сущности Order. В чистом контексте они не добавляют записей в трекер.",
+      "Сравните SQL и число записей трекера с вариантом ToListAsync по целым сущностям. AsNoTracking для сущностей экономит работу трекера, но сам по себе не сокращает список столбцов."
+    ]
   },
   {
     "id": "dn-nplusone",
@@ -467,7 +698,12 @@
     "a": "После одного запроса родителей доступ к лениво загружаемой навигации у каждого родителя порождает отдельный запрос. Для нужных полей используйте проекцию, а для графа сущностей — явную стратегию загрузки. Проверьте фактическое число команд в логах.",
     "code": "var rows = await db.Orders.Select(o => new\n{\n    o.Id, Items = o.Lines.Count()\n}).ToListAsync(ct);",
     "follow": "Всегда ли Include нескольких коллекций эффективен? Соседние коллекции в JOIN могут перемножить число строк. AsSplitQuery разбивает чтение на запросы, увеличивая число обращений к БД.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying"
+    "source": "https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying",
+    "steps": [
+      "Загрузите 20 заказов с включённой ленивой загрузкой и обратитесь к Lines.Count у каждого в цикле. Отдельная ещё не загруженная коллекция требует запроса.",
+      "Перенесите o.Lines.Count() в Select до ToListAsync. Реляционный провайдер может вычислить счётчики на стороне БД вместе с выборкой заказов.",
+      "Для этого набора смотрите журнал выполненных DB Command. Проверьте, что вместо 21 обращения пришла одна команда и результаты для заказа без позиций по-прежнему дают ноль."
+    ]
   },
   {
     "id": "dn-paging",
@@ -477,7 +713,12 @@
     "a": "При последовательном переходе используйте keyset pagination. Запомните последнее значение уникального порядка и запросите следующий диапазон по индексу. Для порядка по дате добавьте уникальный ключ для разрешения совпадений.",
     "code": "var next = await db.Orders.Where(o => o.Id > lastId)\n    .OrderBy(o => o.Id).Take(25).ToListAsync(ct);",
     "follow": "Можно ли так сразу открыть страницу 500? Для произвольного номера потребуется иная стратегия или сохранённые точки перехода.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/querying/pagination"
+    "source": "https://learn.microsoft.com/en-us/ef/core/querying/pagination",
+    "steps": [
+      "Пользователь завершил страницу на ID 125. Передайте 125 в качестве курсора следующего запроса и сохраните сортировку OrderBy(Id).",
+      "Условие Id > 125 с Take(25) выбирает первые 25 последующих ключей. Индекс по ключу позволяет начать чтение с границы диапазона.",
+      "Сравните план и число прочитанных строк с большой страницей OFFSET. Для сортировки по времени проверьте несколько одинаковых дат на границе и добавьте ID в порядок и курсор."
+    ]
   },
   {
     "id": "dn-concurrency",
@@ -487,7 +728,12 @@
     "a": "Настройте concurrency token. EF включает его исходное значение в условие UPDATE или DELETE. Если ожидаемая строка уже изменилась и команда обновила ноль строк, SaveChanges выбросит DbUpdateConcurrencyException.",
     "code": "// В OnModelCreating, провайдер SQL Server, Version имеет тип byte[]\nmodelBuilder.Entity<Order>().Property(o => o.Version).IsRowVersion();",
     "follow": "Как поступить после конфликта? Загрузить текущее состояние и применить выбранное правило объединения, либо сообщить о конфликте клиенту. Слепой повтор стирает смысл проверки.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency"
+    "source": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency",
+    "steps": [
+      "Два запроса одновременно прочитали заказ с rowversion V1. Первый успешно изменил сумму, SQL Server присвоил строке V2.",
+      "Второй контекст отправляет UPDATE с исходной V1 в WHERE. Условие не находит строку и EF выбрасывает DbUpdateConcurrencyException.",
+      "Посмотрите первичный ключ и исходную версию в SQL. Перечитайте данные, покажите конфликт клиенту или примените явные правила слияния, чтобы не потерять первое изменение."
+    ]
   },
   {
     "id": "dn-txn",
@@ -497,7 +743,12 @@
     "a": "Реляционный провайдер с поддержкой транзакций по умолчанию применяет изменения одного SaveChanges атомарно. Для нескольких вызовов или согласованной группы команд задайте границу транзакции явно и фиксируйте её после работы.",
     "code": "await using var tx = await db.Database.BeginTransactionAsync(ct);\ndb.Orders.Add(order);\nawait db.SaveChangesAsync(ct);\ndb.Outbox.Add(message);\nawait db.SaveChangesAsync(ct);\nawait tx.CommitAsync(ct);",
     "follow": "Попадёт ли публикация сообщения брокеру в эту локальную транзакцию? Обычно нет. Outbox сохраняет данные операции и запись для отправки в одной БД, а отдельный процесс доставляет сообщение с учётом повторов.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/saving/transactions"
+    "source": "https://learn.microsoft.com/en-us/ef/core/saving/transactions",
+    "steps": [
+      "Оформление заказа вызывает SaveChanges, затем пишет событие в Outbox вторым SaveChanges. Откройте одну транзакцию перед обеими операциями.",
+      "Если вторая запись нарушит ограничение, выполнение покинет блок до CommitAsync. Освобождение незавершённой транзакции откатит и первоначальную запись заказа.",
+      "В интеграционном тесте вызовите ошибку второй вставки и проверьте обе таблицы из нового контекста. Появление одинокого заказа выдаёт разрыв транзакционной границы."
+    ]
   },
   {
     "id": "dn-bulk",
@@ -507,7 +758,12 @@
     "a": "ExecuteUpdateAsync строит серверный UPDATE и выполняет его сразу. Провайдер должен поддерживать перевод выражения. Команда возвращает число затронутых строк и обходит change tracker.",
     "code": "int count = await db.Orders.Where(o => o.Status == \"draft\")\n    .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, \"expired\"), ct);",
     "follow": "Обновятся ли загруженные ранее экземпляры в памяти? Они сохранят старые значения. Используйте короткую область контекста или явное обновление данных.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete"
+    "source": "https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete",
+    "steps": [
+      "В таблице 1000 черновиков. Фильтр Where задаёт набор строк, а ExecuteUpdateAsync переводит SetProperty в один серверный UPDATE.",
+      "База сразу меняет статус на expired и возвращает число затронутых строк. Объекты, ранее загруженные этим DbContext, сохраняют прежние значения в памяти.",
+      "Сравните возвращённое число и состояние, прочитанное новым контекстом. Если в текущем всё ещё draft, перезагрузите сущность перед новой записью."
+    ]
   },
   {
     "id": "dn-migration",
@@ -517,7 +773,12 @@
     "a": "Планируйте совместимые этапы. Сначала добавьте новую структуру, выкатите код с поддержкой перехода и перенесите данные. Удаление старых столбцов выполняйте после вывода старого кода из эксплуатации. SQL миграции просматривайте до запуска.",
     "code": "dotnet ef migrations add AddOrderState\ndotnet ef migrations script --idempotent -o migrate.sql",
     "follow": "Зачем idempotent-скрипт миграций? Провайдер может сгенерировать проверки истории миграций для применения только недостающих шагов.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying"
+    "source": "https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying",
+    "steps": [
+      "Старая версия API пишет статус в OldState. Добавьте совместимый столбец State и выпустите промежуточную версию, умеющую работать с обеими схемами.",
+      "Пока живут старые писатели, они обновляют только OldState. После их вывода завершите перенос с учётом последних изменений и проверьте совпадение значений перед переключением чтения.",
+      "Удаляйте OldState после вывода всех читателей этого столбца. Проверяйте идемпотентный скрипт на копии рабочей схемы и оцените блокировки до выкладки."
+    ]
   },
   {
     "id": "dn-indexes",
@@ -527,7 +788,12 @@
     "a": "Оцените реальный план, число прочитанных строк, сортировки и выбранный индекс. Преобразование столбца в предикате, низкая избирательность или неподходящий порядок составного индекса могут сделать сканирование выгоднее.",
     "code": "var query = db.Orders.Where(o => o.CustomerId == customerId)\n    .OrderBy(o => o.CreatedAt).Take(25);\nConsole.WriteLine(query.ToQueryString());",
     "follow": "Как проверить перевод LINQ? ToQueryString покажет представление SQL. Параметры, измерения и план проверяют на реальной СУБД и близких к рабочим данных.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying"
+    "source": "https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying",
+    "steps": [
+      "Запрос выбирает первые 25 записей одного клиента в порядке возрастания CreatedAt. Индекс только по CustomerId помогает найти клиента, но может оставить сортировку по CreatedAt.",
+      "Снимите реальный план для клиента с тысячами строк. Проверьте, сколько строк прочитано и сколько отсортировано ради результата из 25 строк.",
+      "Сравните с составным индексом (CustomerId, CreatedAt) и теми же параметрами. По фактическим чтениям, времени и затратам на запись оцените цену такого индекса."
+    ]
   },
   {
     "id": "dn-xunit",
@@ -537,7 +803,12 @@
     "a": "Выделите чистую вычислительную часть и передайте меняющиеся зависимости снаружи. В xUnit тест Theory повторяет сценарий для каждой строки данных. Подберите примеры на границах ветвления и рядом с ними.",
     "code": "using Xunit;\n\npublic class ShippingTests\n{\n    static int Fee(int total) => total >= 100 ? 0 : 5;\n\n    [Theory]\n    [InlineData(99, 5)]\n    [InlineData(100, 0)]\n    public void FreeShippingThreshold(int total, int expected)\n        => Assert.Equal(expected, Fee(total));\n}",
     "follow": "Как тестировать логику со временем? Внедрите TimeProvider и подставьте управляемое время вместо ожидания реальной задержки.",
-    "source": "https://xunit.net/docs/getting-started/v3/getting-started"
+    "source": "https://xunit.net/docs/getting-started/v3/getting-started",
+    "steps": [
+      "Правило делает доставку бесплатной от 100. Для Theory передайте пары (99, 5) и (100, 0), чтобы проверить два соседних значения.",
+      "xUnit запускает метод отдельно для каждой строки. Если заменить >= на >, первый пример останется зелёным, второй вернёт 5 и упадёт.",
+      "По параметрам упавшего теста видно точное ошибочное граничное значение. Для правила с датой передайте контролируемое время, чтобы сбой воспроизводился завтра."
+    ]
   },
   {
     "id": "dn-integration",
@@ -547,7 +818,12 @@
     "a": "Тестовый host поднимает приложение с его DI, маршрутизацией, middleware, model binding и сериализацией. Клиент посылает HTTP-запрос через тестовый сервер. Внешние зависимости можно заменить при построении host.",
     "code": "// В async-тесте xUnit для приложения с GET /health\nawait using var api = new WebApplicationFactory<Program>();\nusing var client = api.CreateClient();\nusing var response = await client.GetAsync(\"/health\");\nAssert.Equal(HttpStatusCode.OK, response.StatusCode);",
     "follow": "Как открыть Program приложения на top-level statements тесту? В проекте API объявить public partial class Program { }. Тестовый проект ссылается на API и пакет Microsoft.AspNetCore.Mvc.Testing.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests",
+    "steps": [
+      "Поднимите WebApplicationFactory для приложения с маршрутом GET /health. CreateClient использует его тестовый HTTP-сервер и реальную конфигурацию маршрутов.",
+      "Запрос проходит через middleware и выбор endpoint. Если разработчик забыл зарегистрировать маршрут, клиент увидит 404 даже при корректно работающем методе.",
+      "Проверьте статус, а для публичного JSON-контракта также Content-Type и поля тела. Когда тест падает до входа в action, исследуйте регистрацию сервиса, маршрута и middleware."
+    ]
   },
   {
     "id": "dn-dbtests",
@@ -557,7 +833,12 @@
     "a": "Он выполняет запросы в памяти и имеет другие правила ограничений, транзакций и сравнений. Перевод LINQ в SQL специфичен для провайдера. Для критичных запросов интеграционный тест должен работать с тем же движком, что и production.",
     "code": "",
     "follow": "Достаточно ли SQLite вместо PostgreSQL? SQLite годится для отдельных быстрых тестов. Диалект SQL, типы, сравнения и отдельные функции требуют проверки на PostgreSQL.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy"
+    "source": "https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy",
+    "steps": [
+      "Пусть в рабочей БД задан уникальный индекс на email. Тестовый сценарий сохраняет две записи с одним адресом через два вызова SaveChanges.",
+      "InMemory-провайдер не воспроизводит реляционное ограничение уникального индекса. На реальном движке ошибка записи второй строки должна дойти до кода обработки конфликта.",
+      "Повторите сценарий с тем же движком и миграциями, что в эксплуатации. Проверяйте число строк и ответ API, чтобы тест мог обнаружить отсутствующий индекс или неверную обработку ошибки."
+    ]
   },
   {
     "id": "dn-publish",
@@ -567,7 +848,12 @@
     "a": "В первом случае приложение использует установленную на хосте среду исполнения. Во втором runtime поставляется вместе с приложением для выбранной платформы, что увеличивает артефакт и переносит обновление runtime в цикл публикации.",
     "code": "dotnet publish -c Release -r linux-x64 --self-contained true",
     "follow": "Означает ли self-contained один файл? Упаковка в single file задаётся отдельно. Так же отдельно настраиваются trimming и Native AOT.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/core/deploying/"
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/deploying/",
+    "steps": [
+      "Выберите хост linux-x64. При публикации с --self-contained true в артефакт входит подходящая среда исполнения вместе с приложением.",
+      "На совместимом хосте с нужными системными библиотеками исполняемый файл запускается без отдельно установленного .NET. В режиме framework-dependent хост ищет установленный совместимый runtime.",
+      "Запустите артефакт в чистом образе назначения. Если загрузчик не находит библиотеку или runtime, сравните RID, базовый образ и режим публикации."
+    ]
   },
   {
     "id": "dn-health",
@@ -577,7 +863,12 @@
     "a": "Liveness отвечает, способен ли процесс продолжать работу. Readiness определяет, можно ли направлять сюда новый трафик. Критическая недоступная БД может снять readiness с реплики, которая всё ещё способна восстановиться.",
     "code": "builder.Services.AddHealthChecks();\n// После builder.Build(). Пустой набор проверок годится для liveness.\napp.MapHealthChecks(\"/live\");",
     "follow": "Почему опасно включать каждую внешнюю зависимость в liveness? Общий сбой зависимости спровоцирует массовые рестарты здоровых процессов.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks",
+    "steps": [
+      "Сервис жив, но потерял связь с обязательной БД. Разделите проверки: /live проверяет живость процесса, /ready включает обращение к нужной зависимости.",
+      "Когда проверка БД возвращает Unhealthy, endpoint готовности обычно отдаёт 503. Балансировщик с настроенной readiness-пробой прекращает направлять новые запросы. Процесс продолжает жить.",
+      "При отключённой БД запросите оба URL и проверьте 200/503, затем восстановите БД и дождитесь 200/200. Это выявляет ошибочную привязку тяжёлой проверки к liveness."
+    ]
   },
   {
     "id": "dn-nuget",
@@ -587,7 +878,12 @@
     "a": "У приложения с PackageReference lock-файл сохраняет разрешённый граф, включая транзитивные зависимости. Сохраните его в Git и включите locked mode в CI, чтобы расхождение требовало осознанного обновления.",
     "code": "dotnet restore --use-lock-file\n# После записи packages.lock.json в Git, в CI:\ndotnet restore --locked-mode",
     "follow": "Что фиксирует global.json? Выбор SDK и правила roll-forward. Это отдельный слой воспроизводимости поверх фиксации пакетов.",
-    "source": "https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files"
+    "source": "https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files",
+    "steps": [
+      "Разработчик выполняет restore --use-lock-file и коммитит packages.lock.json с точными результатами разрешения зависимостей приложения.",
+      "После правки PackageReference, требующей нового графа, CI вызывает restore --locked-mode. NuGet завершает восстановление ошибкой при несоответствии манифеста и lock-файла.",
+      "Пересоздайте lock-файл осознанно и просмотрите изменения транзитивных версий перед коммитом. Повторите locked restore на чистом агенте."
+    ]
   },
   {
     "id": "dn-dispatch",
@@ -597,7 +893,12 @@
     "a": "override переопределяет виртуальный слот базового класса. Для virtual-вызова реализацию выбирают по фактическому типу объекта. new объявляет член, скрывающий одноимённый базовый член, и выбор зависит от статического типа выражения.",
     "code": "class Base { public virtual string Title() => \"base\"; }\nclass Child : Base { public override string Title() => \"child\"; }",
     "follow": "Что выведет вызов ((Base)new Child()).Title()? В примере вернётся child. Если заменить override на new, этот же вызов вернёт base.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/versioning-with-the-override-and-new-keywords"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/versioning-with-the-override-and-new-keywords",
+    "steps": [
+      "Переменная типа Base указывает на экземпляр Child. При сборке вызов связывается с Base.Title.",
+      "Для virtual/override CLR выбирает реализацию слота по объекту Child. В результате получается child.",
+      "Если в Child вместо override объявлен new, он скрывает базовый метод. Вызов через ссылку Base в этом примере даёт base."
+    ]
   },
   {
     "id": "dn-refout",
@@ -607,7 +908,12 @@
     "a": "Обычный параметр получает копию значения, включая копию ссылки для класса. ref разрешает методу изменить переменную вызывающего кода. out обязан получить значение перед нормальным выходом. in предоставляет ссылку только для чтения.",
     "code": "if (int.TryParse(\"42\", out var id))\n    Console.WriteLine(id);",
     "follow": "Почему List<T> меняется без ref? Копия ссылки указывает на тот же список. ref понадобится для замены самой переменной вызывающего кода.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/method-parameters"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/method-parameters",
+    "steps": [
+      "При TryParse с out вызывающая переменная может ещё не иметь значения.",
+      "На нормальном выходе TryParse запишет число или значение по умолчанию и отдельно вернёт признак успеха.",
+      "Ветка if использует результат только после успешного разбора. Для изменения уже существующей переменной с чтением старого значения подошёл бы ref."
+    ]
   },
   {
     "id": "dn-field",
@@ -617,7 +923,12 @@
     "a": "C# 14 добавил контекстное слово field в теле аксессора. Оно обращается к скрытому полю свойства. Так можно валидировать присваиваемые значения и оставить автоматический getter.",
     "code": "public sealed class Batch\n{\n    public int Size\n    {\n        get;\n        set => field = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));\n    }\n}",
     "follow": "Чем init отличается от set? init разрешает присваивание лишь в контексте инициализации экземпляра. Для ссылочного значения это само по себе не делает вложенный объект неизменяемым.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/field"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/field",
+    "steps": [
+      "Присваивание Size = 3 вызывает setter и записывает 3 в предоставленное компилятором поле.",
+      "Присваивание Size = -1 попадает в ветвь throw до записи.",
+      "После обработки исключения getter того же экземпляра вернёт прежнее значение 3."
+    ]
   },
   {
     "id": "dn-closure",
@@ -627,7 +938,12 @@
     "a": "Замыкание захватывает переменную. Если три делегата читают один счётчик for после выхода из цикла, каждый увидит его итоговое значение. Создайте локальную копию внутри тела, чтобы у каждой итерации была своя переменная.",
     "code": "List<Func<int>> readers = [];\nfor (int i = 0; i < 3; i++)\n{\n    int snapshot = i;\n    readers.Add(() => snapshot);\n}\nConsole.WriteLine(readers[1]()); // 1",
     "follow": "Можно ли запретить случайный захват? Модификатор static у лямбды запрещает обращение к локальным переменным внешней области.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/lambda-expressions"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/lambda-expressions",
+    "steps": [
+      "В начале каждой итерации создаётся новая переменная snapshot со значением текущего i.",
+      "Добавляемый делегат обращается к snapshot своей итерации даже после выхода из блока.",
+      "Вызов readers[1]() читает 1. Если лямбда захватит i напрямую, все три после завершения for прочтут 3."
+    ]
   },
   {
     "id": "dn-asyncvoid",
@@ -637,7 +953,12 @@
     "a": "Вызывающий код не получает Task и не может дождаться завершения или наблюдать исключение через await. Для операций без результата используйте async Task. async void остаётся типичным только у обработчиков событий с заданной сигнатурой.",
     "code": "",
     "follow": "Перехватит ли внешний try/catch ошибку после await внутри async void? Обычный вызывающий код к этому моменту уже вернул управление. Обрабатывайте ошибки внутри обработчика.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/async-return-types"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/async-return-types",
+    "steps": [
+      "Обработчик async void доходит до незавершённого await и возвращает управление отправителю события.",
+      "Отправитель продолжает работу, поскольку не получил Task, которую можно ожидать.",
+      "При сбое продолжения исключение передаётся в захваченный контекст или обрабатывается средой. Для async Task ошибка была бы сохранена в задаче и наблюдалась при await."
+    ]
   },
   {
     "id": "dn-parallel",
@@ -647,7 +968,12 @@
     "a": "Parallel.ForEachAsync сочетает асинхронное тело с MaxDegreeOfParallelism. Лимит подбирают по бюджету соединений и возможностям зависимости. Одновременно созданные тысячи Task могут успеть занять ресурсы ещё до ожидания WhenAll.",
     "code": "var options = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct };\nawait Parallel.ForEachAsync(uris, options, async (uri, token) =>\n{\n    using var response = await http.GetAsync(uri, token);\n    response.EnsureSuccessStatusCode();\n});",
     "follow": "Ограничит ли число воркеров частоту до ста запросов в минуту? Количество одновременных операций и частота запусков — разные ограничения. Для квоты во времени нужен rate limiter.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.parallel.foreachasync"
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.parallel.foreachasync",
+    "steps": [
+      "Parallel.ForEachAsync берёт элементы из uris с лимитом четырёх активных тел.",
+      "Пока обработчик ждёт GetAsync, слот этого тела занят. Пятый обработчик не проходит поверх лимита.",
+      "Завершение тела освобождает место следующему URI. При быстром ответе число запусков в минуту всё равно может быть высоким."
+    ]
   },
   {
     "id": "dn-jwt",
@@ -657,7 +983,12 @@
     "a": "Bearer handler проверяет подпись доверенным ключом и параметры токена, включая issuer, audience и срок действия. Затем authorization policy проверяет требуемое право. Значения для проверки приходят из доверенной конфигурации API.",
     "code": "",
     "follow": "Можно ли хранить секрет в обычном подписанном JWT? Payload в таком токене читается получателем. Подпись защищает целостность, конфиденциальность требует отдельной защиты.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication",
+    "steps": [
+      "API заказов ожидает issuer своей системы и audience orders. Передайте корректно подписанный и ещё действующий токен с audience billing.",
+      "Bearer handler должен отклонить этот токен до запуска обработчика заказов. У допустимого токена следующим шагом проверяются права на конкретный маршрут.",
+      "Ожидайте 401 для неверного audience и 403 для корректного токена без требуемого права. Проверьте категорию ошибки аутентификации в логе без записи самого токена."
+    ]
   },
   {
     "id": "dn-controllers",
@@ -667,7 +998,12 @@
     "a": "Middleware окружает конвейер запросов и удобен для общей обработки ошибок и корреляции. Фильтр MVC имеет контекст выполнения контроллера. Endpoint filter Minimal API может проверять аргументы обработчика и менять результат выбранной группы endpoints.",
     "code": "",
     "follow": "Где разместить проверку доменного инварианта? В доменном коде, чтобы она действовала и для фонового задания или команды, которая не проходит через HTTP-фильтры.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/min-api-filters"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/min-api-filters",
+    "steps": [
+      "Задача корреляции касается всех запросов, поэтому ID ставят в middleware до выполнения endpoint. Он будет доступен и при ошибке приложения ниже в конвейере.",
+      "Правило проверки уже привязанного аргумента перенесите в action filter для контроллера либо в endpoint filter для Minimal API. Фильтр может вернуть ошибку до вызова бизнес-метода.",
+      "Проверьте один контроллер и один Minimal API. Если заголовок есть в обоих, а правило срабатывает только в одном, посмотрите, к каким endpoints зарегистрирован фильтр."
+    ]
   },
   {
     "id": "dn-json",
@@ -677,7 +1013,12 @@
     "a": "System.Text.Json сериализует DTO и поддерживает общую политику именования. Отдельные поля можно настроить атрибутом JsonPropertyName. Для большого горячего пути или Native AOT используйте контекст source generation.",
     "code": "using System.Text.Json;\n\nvar options = new JsonSerializerOptions(JsonSerializerDefaults.Web);\nstring json = JsonSerializer.Serialize(new { OrderId = 9 }, options);\nConsole.WriteLine(json); // {\"orderId\":9}",
     "follow": "Почему публичный DTO лучше отделить от модели EF? Явный контракт ограничивает раскрываемые поля и помогает менять схему хранения независимо от версии API.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/customize-properties"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/customize-properties",
+    "steps": [
+      "DTO содержит свойство OrderId со значением 9, а клиент ожидает поле orderId. Выберите JsonSerializerDefaults.Web либо настройте такую политику на HTTP-границе.",
+      "При сериализации меняется имя поля в JSON, сам объект .NET сохраняет свойство OrderId. Атрибут JsonPropertyName задаёт имя отдельного поля.",
+      "Прочитайте сырой JSON и проверьте точное написание orderId. Обратная десериализация с нечувствительным к регистру режимом могла бы скрыть поломку контракта."
+    ]
   },
   {
     "id": "dn-states",
@@ -687,7 +1028,12 @@
     "a": "Загрузите отслеживаемую сущность, перенесите разрешённые и явно переданные значения и вызовите SaveChanges. Update на собранной из DTO сущности может отметить многие свойства как изменённые и затереть данные значениями по умолчанию.",
     "code": "",
     "follow": "Что делать, если лишний SELECT дорог? Можно прикрепить сущность по ключу и отметить конкретные свойства IsModified. Для защиты от перезаписи добавьте исходный concurrency token.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/change-tracking/explicit-tracking"
+    "source": "https://learn.microsoft.com/en-us/ef/core/change-tracking/explicit-tracking",
+    "steps": [
+      "В заказе уже есть адрес и комментарий. Клиент передал PATCH только с новым комментарием. На входе различайте отсутствие поля и его значение.",
+      "Прочитайте отслеживаемую сущность, измените только комментарий и вызовите SaveChanges. Исходное значение адреса останется в объекте и базе.",
+      "Проверьте три тела: без комментария, с новым текстом, с явным null. Сравните строки после записи, чтобы отдельно проверить пропуск поля и разрешённую очистку."
+    ]
   },
   {
     "id": "dn-scopedquery",
@@ -697,7 +1043,12 @@
     "a": "FindAsync ищет по первичному ключу и сначала проверяет уже отслеживаемые сущности. SingleOrDefaultAsync выполняет запрос с произвольным предикатом и проверяет единственность результата. Выбор зависит от требуемого критерия и семантики чтения.",
     "code": "",
     "follow": "Как получить текущее состояние строки при уже загруженной сущности? Явно перезагрузите её через Entry(entity).ReloadAsync или прочитайте независимую no-tracking проекцию.",
-    "source": "https://learn.microsoft.com/en-us/ef/core/change-tracking/entity-entries"
+    "source": "https://learn.microsoft.com/en-us/ef/core/change-tracking/entity-entries",
+    "steps": [
+      "Загрузите заказ с ключом 7, затем снова вызовите FindAsync(7) в том же контексте. Найденный отслеживаемый объект позволяет обойти второе обращение к базе.",
+      "SingleOrDefaultAsync по Email выполняет запрос. Два совпадения нарушают его контракт и вызывают исключение. При обычном tracking уже известный ключ может вернуть прежний объект даже после выполнения SQL.",
+      "Сравните журнал команд и значения в свежем контексте. Сам факт нового SQL в логе ещё не подтверждает, что значения ранее отслеживаемой сущности обновились."
+    ]
   },
   {
     "id": "dn-overload",
@@ -707,7 +1058,12 @@
     "a": "Для обычного типизированного вызова компилятор выбирает перегрузку по набору кандидатов, статическим типам аргументов и доступным преобразованиям. Если выбранный член виртуальный, конкретная реализация определяется при выполнении по типу получателя.",
     "code": "class Labels\n{\n    public static string Name(object value) => \"object\";\n    public static string Name(string value) => \"string\";\n}\n// object value = \"text\"; Labels.Name(value) вернёт \"object\".",
     "follow": "Можно ли перегрузить метод только типом результата? В C# для обычных методов этого недостаточно. Нужны различные допустимые сигнатуры параметров.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/methods"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/methods",
+    "steps": [
+      "Значение object value содержит строку text, но выражение value имеет статический тип object.",
+      "При вызове Labels.Name(value) компилятор выбирает Name(object), поскольку не может неявно преобразовать любой object в string.",
+      "Выполнение возвращает object. Явное приведение аргумента к string изменило бы выбор перегрузки уже при сборке."
+    ]
   },
   {
     "id": "dn-equals",
@@ -717,7 +1073,12 @@
     "a": "Если Equals считает два объекта равными, их хеш-коды должны совпадать. Неравные объекты могут иметь одинаковый хеш: коллекция проверит Equals внутри нужной группы. Значения полей сравнения должны быть стабильны, пока ключ лежит в хеш-таблице.",
     "code": "public readonly record struct OrderKey(int StoreId, long Number);\n// Сгенерированное равенство учитывает оба компонента ключа.",
     "follow": "Почему нельзя хранить GetHashCode как внешний идентификатор? Возможны коллизии, а алгоритм и значения между запусками могут различаться.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.object.gethashcode"
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.object.gethashcode",
+    "steps": [
+      "Словарь вычисляет хеш OrderKey(1, 7), чтобы выбрать кандидатов в таблице.",
+      "Затем comparer вызывает равенство по StoreId и Number. Та же пара обнаруживает существующую запись.",
+      "Если хеш столкнётся с ключом для другого магазина, проверка равенства отличит записи. Одна лишь проверка хеша этого бы не сделала."
+    ]
   },
   {
     "id": "dn-reflection",
@@ -727,7 +1088,12 @@
     "a": "Атрибут сохраняет метаданные в сборке. Правило вступает в действие, когда его читает компилятор, библиотека или ваш код. Reflection позволяет находить атрибуты и члены типов во время выполнения.",
     "code": "bool legacy = typeof(OldFormatter).IsDefined(typeof(ObsoleteAttribute), inherit: false);\nConsole.WriteLine(legacy);\n\n[Obsolete(\"Use NewFormatter\")]\nclass OldFormatter { }",
     "follow": "Как проверить наличие тега без ручного создания экземпляра атрибута? Для вопроса о наличии достаточно IsDefined. При trimming и Native AOT убедитесь, что нужные метаданные сохранены.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/"
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/",
+    "steps": [
+      "При сборке ObsoleteAttribute становится частью метаданных объявления OldFormatter.",
+      "Компилятор может выдать предупреждение при обращении к типу. Во время выполнения IsDefined проверяет наличие атрибута.",
+      "Console.WriteLine напечатает True. Для собственного атрибута с правилами обработки нужен потребитель, который прочтёт метаданные и выполнит их."
+    ]
   },
   {
     "id": "dn-solid",
@@ -737,7 +1103,12 @@
     "a": "Разделите расчёт, хранение и уведомление по причинам изменения (SRP). Определите узкие контракты по нуждам клиента (ISP). Политика оплаты зависит от этих контрактов (DIP). Новый тариф реализует общий контракт без правки расчётного сервиса (OCP), при этом сохраняет его обещания о допустимых входах и результатах (LSP).",
     "code": "public interface IFeePolicy { decimal Fee(decimal amount); }\npublic sealed class Checkout(IFeePolicy policy)\n{\n    public decimal Total(decimal amount) => amount + policy.Fee(amount);\n}",
     "follow": "Нужно ли создавать интерфейс для каждого DTO? Контракт полезен там, где есть поведение, граница ответственности или сменяемая реализация. Инъекция конкретного неизменяемого значения тоже допустима.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/architectural-principles"
+    "source": "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/architectural-principles",
+    "steps": [
+      "Вынесите правило расчёта из Checkout в IFeePolicy, оставив сервису порядок действий.",
+      "Для нового тарифа добавьте реализацию Fee и внедрите её в тот же Checkout. Тесты вызова Total остаются общими для всех тарифов.",
+      "Если у всех тарифов был контракт на неотрицательный сбор, проверяйте этот инвариант для новой реализации. Совпадение сигнатуры само по себе его не обеспечивает."
+    ]
   },
   {
     "id": "dn-configureawait",
@@ -747,7 +1118,12 @@
     "a": "Для данного ожидания продолжению не требуется возвращаться в захваченный SynchronizationContext или пользовательский TaskScheduler. В обычном ASP.NET Core собственного контекста запроса нет, поэтому при стандартном планировщике эффект обычно незаметен. Библиотека же может вызываться из UI с контекстом.",
     "code": "static async Task<int> ReadOneAsync(Stream source, byte[] buffer, CancellationToken ct)\n    => await source.ReadAsync(buffer.AsMemory(0, 1), ct).ConfigureAwait(false);",
     "follow": "Гарантируется ли смена потока? Завершённая задача может продолжиться синхронно. Поток ExecutionContext с AsyncLocal — отдельный механизм.",
-    "source": "https://devblogs.microsoft.com/dotnet/configureawait-faq/"
+    "source": "https://devblogs.microsoft.com/dotnet/configureawait-faq/",
+    "steps": [
+      "При незавершённом ReadAsync нужно зарегистрировать продолжение метода.",
+      "ConfigureAwait(false) разрешает не переносить его обратно на найденный пользовательский контекст. Это полезно библиотечному коду, которому не нужен UI.",
+      "Если операция уже завершилась, выполнение может продолжиться на том же потоке. Проверка ManagedThreadId не является тестом того, применён ли ConfigureAwait."
+    ]
   },
   {
     "id": "dn-semaphore",
@@ -757,7 +1133,12 @@
     "a": "Обычный lock привязывает выход к потоку и запрещает await в теле секции. SemaphoreSlim(1, 1) предоставляет одно разрешение. WaitAsync ожидает асинхронно, Release должен вызываться ровно один раз после успешного входа. Все конкуренты должны разделять один семафор.",
     "code": "// gate — общее поле new SemaphoreSlim(1, 1)\nawait gate.WaitAsync(ct);\ntry { await FlushAsync(ct); }\nfinally { gate.Release(); }",
     "follow": "Если WaitAsync отменили до получения разрешения, нужен ли Release? Нет. Разместите WaitAsync перед try, тогда finally выполнится только после успешного ожидания.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.semaphoreslim.waitasync"
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.semaphoreslim.waitasync",
+    "steps": [
+      "Первый вызов WaitAsync уменьшает число разрешений с 1 до 0 и входит в секцию.",
+      "Второй вызов получает незавершённую задачу. Его поток может выполнять другую работу, пока разрешений нет.",
+      "Первый владелец доходит до finally и вызывает Release. Ожидающий продолжает выполнение, если его ожидание не было отменено."
+    ]
   },
   {
     "id": "dn-loh",
@@ -767,7 +1148,12 @@
     "a": "Для типичных настроек CLR такие массивы попадают в large object heap, который собирается с поколением 2. Измерьте скорость выделения памяти, длительность пауз GC, Gen 2 collections и размер живых данных под сопоставимой нагрузкой. Аренда буферов помогает, если контроль времени владения достаточно прост.",
     "code": "long before = GC.GetAllocatedBytesForCurrentThread();\nvar data = new byte[128 * 1024];\nlong allocated = GC.GetAllocatedBytesForCurrentThread() - before;\nGC.KeepAlive(data);\nConsole.WriteLine(allocated);",
     "follow": "Как оценить выделения короткой синхронной операции? Разница GC.GetAllocatedBytesForCurrentThread до и после прогретого кода даёт байты выделений на этом потоке. Она не измеряет удержание и непригодна для переходов между потоками.",
-    "source": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/large-object-heap"
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/large-object-heap",
+    "steps": [
+      "После прогрева зафиксируйте GC.GetAllocatedBytesForCurrentThread и создайте массив 128 КиБ на том же потоке.",
+      "Повторное чтение счётчика даст разницу с учётом объекта массива. Эта цифра относится к выделениям, а не к текущему объёму живой памяти.",
+      "Под нагрузкой сопоставьте частоту таких выделений с паузами и сборками поколения 2. Только после этого проверяйте эффект переиспользования буфера."
+    ]
   },
   {
     "id": "dn-dapper",
@@ -777,7 +1163,12 @@
     "a": "Dapper расширяет IDbConnection методами выполнения SQL и маппинга строк. Автор запроса выбирает SQL и передаёт значения через параметры команды. Для изменений он явно выполняет INSERT или UPDATE. EF Core дополнительно предоставляет LINQ-провайдер, модель и отслеживание изменений.",
     "code": "// Пакет Dapper, using Dapper; db — соединение с SQL Server.\nvar query = new CommandDefinition(\n    \"SELECT COUNT(*) FROM Orders WHERE CustomerId = @CustomerId\",\n    new { CustomerId = customerId }, cancellationToken: ct);\nint count = await db.ExecuteScalarAsync<int>(query);",
     "follow": "Можно ли аналогично передать имя сортируемого столбца параметром? Параметры предназначены для значений. Сопоставьте выбранный пользователем ключ сортировки с одним из разрешённых SQL-фрагментов.",
-    "source": "https://github.com/DapperLib/Dapper#parameterized-queries"
+    "source": "https://github.com/DapperLib/Dapper#parameterized-queries",
+    "steps": [
+      "Для клиента 17 определите SQL с @CustomerId и передайте объект с числовым CustomerId=17 в CommandDefinition.",
+      "Dapper создаёт параметр команды и читает результат COUNT(*) через ExecuteScalarAsync<int>. Экземпляры заказов и трекер изменений для этого не нужны.",
+      "Сравните SQL и параметры в диагностике драйвера. Если для клиента без заказов получается 0, это корректный скалярный результат COUNT, а не пропавшая строка приложения."
+    ]
   },
   {
     "id": "dn-validation",
@@ -787,6 +1178,519 @@
     "a": "После model binding выполняются правила валидации. По умолчанию [ApiController] автоматически возвращает HTTP 400 с ValidationProblemDetails при невалидном ModelState до входа в action. Зарегистрируйте контроллеры через AddControllers и подключите MapControllers.",
     "code": "using System.ComponentModel.DataAnnotations;\nusing Microsoft.AspNetCore.Mvc;\n\npublic record Quantity([Range(1, 100)] int Value);\n[ApiController, Route(\"checks\")]\npublic class ChecksController : ControllerBase\n{\n    [HttpPost]\n    public IActionResult Check(Quantity input) => Ok(input.Value);\n}",
     "follow": "Где проверять уникальность email? Проверка формата возможна на входной модели, а уникальность при гонке гарантирует база. Ошибку ограничения нужно перевести в понятный ответ API.",
-    "source": "https://learn.microsoft.com/en-us/aspnet/core/web-api/"
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/web-api/",
+    "steps": [
+      "Отправьте POST /checks с JSON {\"value\":101}. Привязка создаёт Quantity, а Range(1,100) добавляет ошибку в ModelState.",
+      "При стандартной конфигурации ApiController фильтр завершает запрос кодом 400 с ValidationProblemDetails до вызова Check.",
+      "Проверьте ошибки по полю в теле и повторите с value=100, ожидая 200. Точка останова в action сработает только для второго запроса."
+    ]
+  },
+  {
+    "id": "dn-channel-full",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Как выбрать между Wait, DropWrite, DropNewest и DropOldest у bounded Channel?",
+    "a": "Политика задаёт судьбу входящего элемента, когда буфер полон. Для работ, которые нельзя потерять при перегрузке, Wait передаёт давление производителю. Для потока обновлений иногда полезнее вытеснить устаревшее значение.",
+    "steps": [
+      "Заполните канал ёмкости 2 значениями A, B. Попробуйте записать C без активного читателя.",
+      "В режиме Wait вызов TryWrite вернёт false, WriteAsync будет ждать. В DropWrite новый C будет отброшен.",
+      "В DropOldest читатель получит B, C. В DropNewest из буфера удаляется B, а читатель получает A, C."
+    ],
+    "follow": "Как считать потери? Передайте itemDropped при создании bounded-канала. Успешный TryWrite в режиме отбрасывания не гарантирует, что читатель получит записываемое значение.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.boundedchannelfullmode",
+    "code": "using System.Threading.Channels;\n\nvar opts = new BoundedChannelOptions(2) { FullMode = BoundedChannelFullMode.DropNewest };\nvar ch = Channel.CreateBounded<string>(opts, dropped => Console.WriteLine($\"Удалён {dropped}\"));\nforeach (var item in new[] { \"A\", \"B\", \"C\" }) ch.Writer.TryWrite(item);\nwhile (ch.Reader.TryRead(out var item)) Console.WriteLine(item);"
+  },
+  {
+    "id": "dn-channel-race",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Почему WaitToReadAsync и WaitToWriteAsync не резервируют элемент или место?",
+    "a": "Эти методы сообщают, что операция могла стать возможной. Другой читатель или производитель может опередить текущий. Изменение очереди подтверждает только успешный TryRead или TryWrite.",
+    "steps": [
+      "У канала один элемент и два ожидания чтения. Первое продолжение получает положительный ответ.",
+      "До его TryRead конкурент может забрать этот элемент. TryRead при пустом буфере вернёт false.",
+      "Внешний цикл снова ожидает доступность. После успешного завершения writer и опустошения буфера WaitToReadAsync вернёт false."
+    ],
+    "follow": "Почему часто выбирают ReadAllAsync? Он уже реализует протокол ожидания и извлечения. Вручную тот нужен, например, чтобы обработать сразу всю доступную пачку.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.channelreader-1.waittoreadasync",
+    "code": "// В async-методе: reader — ChannelReader<int>, ct — CancellationToken.\nwhile (await reader.WaitToReadAsync(ct))\n{\n    while (reader.TryRead(out var item))\n        await HandleAsync(item, ct);\n}"
+  },
+  {
+    "id": "dn-channel-complete",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Кто закрывает канал с несколькими производителями и как передать сбой читателю?",
+    "a": "Завершение принадлежит координатору, который знает о завершении всех производителей. TryComplete(exception) запрещает новые записи и передаёт ошибку завершения. Читателю нужно наблюдать конец канала.",
+    "steps": [
+      "Первый производитель завершил свою часть. Канал оставляют открытым, пока второй ещё может записывать.",
+      "Координатор ждёт обе задачи и закрывает writer один раз. При ошибке сохраняет исключение в TryComplete.",
+      "Читатель разбирает остаток буфера, затем наблюдает завершение или ошибку. Успешное чтение последнего элемента не означает, что все обработчики уже завершились."
+    ],
+    "follow": "Что если сам читатель упал и bounded-канал заполнен? Сигнализируйте отмену писателям и передавайте токен в WriteAsync, иначе координатор может бесконечно ждать их окончания.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.channelwriter-1.trycomplete",
+    "code": ""
+  },
+  {
+    "id": "dn-work-distribution",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Разошлёт ли один Channel событие всем подписчикам?",
+    "a": "Несколько reader у одного канала конкурируют за элементы. Один успешно извлечённый элемент получает один читатель. Для рассылки каждому подписчику нужен свой буфер или иной механизм доставки.",
+    "steps": [
+      "Два обработчика начинают читать общий канал. Продюсер публикует X и Y.",
+      "Если первый обработчик успел забрать X, второй уже не получит X из этого канала. Он сможет обработать Y.",
+      "При рассылке запишите X в каждый персональный канал. Тогда у каждого подписчика появится собственное ожидание или накопление."
+    ],
+    "follow": "Сохраняется ли порядок результатов при нескольких воркерах? Запись и извлечение могут идти по FIFO, но обработка X может длиться дольше Y. Для упорядоченного результата нужен отдельный протокол.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/channels",
+    "code": ""
+  },
+  {
+    "id": "dn-queue-drain",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Как штатно остановить внутрипроцессную очередь и дождаться принятых задач?",
+    "a": "Сначала прекратите приём новых работ, закройте writer и дайте воркерам прочитать остаток. Затем дождитесь самих обработчиков. Для принудительного завершения после дедлайна используйте отдельный сигнал.",
+    "steps": [
+      "До остановки в буфере лежат два задания, ещё одно уже у воркера. Зафиксируйте, кто может принять следующую запись.",
+      "Остановите производителей и завершите writer. ReadAllAsync продолжит выдавать два сохранённых задания.",
+      "Дождитесь Task.WhenAll воркеров. Теперь завершена и работа, которая была извлечена до закрытия канала.",
+      "Если истёк дедлайн, отмените текущие операции и зафиксируйте число незавершённых работ."
+    ],
+    "follow": "Почему нельзя сразу передать уже отменённый токен остановки в ReadAllAsync? Читатель может выйти с OperationCanceledException раньше полного разбора буфера. При падении процесса элементы в памяти всё равно теряются.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.channelreader-1.readallasync",
+    "code": "",
+    "interviewOrder": 9
+  },
+  {
+    "id": "dn-tcs",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Как превратить внешнее событие в Task без занятого ожидающего потока?",
+    "a": "TaskCompletionSource<T> даёт производителю право завершить задачу. Клиенту передают только Task. TrySetResult, TrySetException и TrySetCanceled позволяют событиям конкурировать за один финальный исход.",
+    "steps": [
+      "Создайте источник с RunContinuationsAsynchronously и отдайте его Task потребителю.",
+      "Одновременно пришли результат и отмена. Первый успешный TrySet определяет состояние задачи; второй вернёт false.",
+      "Снимите обработчики и освободите регистрацию отмены, чтобы источник событий не удерживал уже завершённый запрос."
+    ],
+    "follow": "Зачем RunContinuationsAsynchronously? Завершение внутри внутренней блокировки не должно исполнять пользовательское продолжение inline на стеке производителя. Опция разделяет эти вызовы.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.taskcompletionsource-1",
+    "code": "var signal = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);\nTask<int> result = signal.Task;\nConsole.WriteLine(signal.TrySetResult(7));\nConsole.WriteLine(signal.TrySetCanceled());\nConsole.WriteLine(await result);"
+  },
+  {
+    "id": "dn-waitasync",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Что останется работать после таймаута Task.WaitAsync?",
+    "a": "WaitAsync создаёт ограниченное ожидание. Истечение времени завершает это ожидание с TimeoutException. Исходная задача продолжает исполняться, пока её собственная операция не завершится или не поддержит отдельную отмену.",
+    "steps": [
+      "Создайте TaskCompletionSource и дождитесь его Task через WaitAsync с коротким таймаутом.",
+      "После TimeoutException проверьте исходное IsCompleted. При отсутствии сигнала задача всё ещё не завершена.",
+      "Поздний TrySetResult успешно завершит источник. Другой наблюдатель сможет получить значение, хотя первый уже получил таймаут."
+    ],
+    "follow": "Как предотвратить лишнюю работу? Передайте токен с дедлайном в саму операцию. Выберите владельца, который наблюдает её окончание и освобождает ресурсы.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.waitasync",
+    "code": "var pending = new TaskCompletionSource<int>();\ntry { await pending.Task.WaitAsync(TimeSpan.FromMilliseconds(1)); }\ncatch (TimeoutException) { Console.WriteLine(pending.Task.IsCompleted); }\npending.SetResult(9);\nConsole.WriteLine(await pending.Task);"
+  },
+  {
+    "id": "dn-cas",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Как запретить дважды захватить последнее место без lock?",
+    "a": "CompareExchange атомарно сравнивает текущее значение с ожидаемым и при совпадении записывает новое. Операция возвращает прежнее значение. Для условного обновления повторяйте попытку на свежем снимке.",
+    "steps": [
+      "В наличии одно место. Потоки A и B оба читают остаток 1.",
+      "A делает CompareExchange для перехода 1 → 0 и получает 1. Его резервирование удалось.",
+      "B ожидает 1, но получает 0. Запись не состоялась. Новое чтение видит ноль, и B получает отказ."
+    ],
+    "follow": "Где цена решения? Многократные проигрыши в CAS-цикле под нагрузкой тратят CPU. Для инварианта по нескольким полям обычный lock иногда проще и дешевле.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.interlocked.compareexchange",
+    "code": "static bool TryTake(ref int left)\n{\n    int seen;\n    do\n    {\n        seen = Volatile.Read(ref left);\n        if (seen <= 0) return false;\n    } while (Interlocked.CompareExchange(ref left, seen - 1, seen) != seen);\n    return true;\n}"
+  },
+  {
+    "id": "dn-publication",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Как безопасно опубликовать готовый снимок конфигурации для конкурентных читателей?",
+    "a": "Соберите новый неизменяемый снимок целиком и замените единственную ссылку с семантикой публикации. Так читатель видит согласованный набор полей. Он должен прочитать ссылку один раз на операцию.",
+    "steps": [
+      "Писатель создаёт снимок (limit=8, version=2), пока читатели используют старый (4,1).",
+      "Volatile.Write публикует новую ссылку после записей, которыми заполнен объект.",
+      "Читатель делает один Volatile.Read и читает оба поля из этого снимка. Два независимых чтения ссылки могли бы попасть в разные версии."
+    ],
+    "follow": "Что если внутри хранится List<T>? Неизменяемость внешней записи не замораживает список. Используйте неизменяемые вложенные данные либо копируйте их при публикации.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.volatile",
+    "code": "sealed record Limits(int Limit, int Version);\nsealed class Config\n{\n    private Limits current = new(4, 1);\n    public Limits Get() => Volatile.Read(ref current);\n    public void Publish(Limits value) => Volatile.Write(ref current, value);\n}",
+    "interviewOrder": 5
+  },
+  {
+    "id": "dn-deadlock",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Как возникает взаимная блокировка при переводе между двумя счетами?",
+    "a": "Для перевода нужны оба замка. Если разные вызовы захватывают их в обратном порядке, возникает цикл ожидания. Введите единый порядок по стабильному уникальному ключу и соблюдайте его во всех путях.",
+    "steps": [
+      "Поток A захватил счёт 1 и ждёт 2. Поток B захватил 2 и ждёт 1.",
+      "Ни один не доходит до выхода из lock. При низком CPU выполнение обеих операций остановилось.",
+      "Измените обе операции так, чтобы они брали меньший ключ первым, затем больший. Цикл для пары исчезает."
+    ],
+    "follow": "Как отличить это от долгой работы? Снимите несколько стеков и установите, какой поток владеет каждым монитором и чего ждёт. Стабильный замкнутый граф ожиданий указывает на deadlock.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/threading/managed-threading-best-practices",
+    "code": "",
+    "interviewOrder": 6
+  },
+  {
+    "id": "dn-monitor-condition",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Почему вокруг Monitor.Wait нужна проверка условия в while?",
+    "a": "Wait освобождает монитор и переводит поток в ожидание. Pulse сигнализирует о возможном изменении. Чтобы продолжить, пробуждённый поток должен заново захватить монитор, а состояние за это время мог изменить конкурент.",
+    "steps": [
+      "Читатель под lock видит пустую очередь и вызывает Wait. Пока он спит, замок доступен писателю.",
+      "Писатель добавляет X и вызывает Pulse. Другой читатель может первым получить замок и забрать X.",
+      "Разбуженный поток снова входит в монитор, проверяет Count и при пустой очереди снова ждёт. Проверка if привела бы к Dequeue из пустой очереди."
+    ],
+    "follow": "Что выбрать для асинхронного конвейера? Channel уже реализует ожидание доступности и завершение. Monitor.Wait блокирует поток и пригоден для синхронного протокола.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.monitor.wait",
+    "code": ""
+  },
+  {
+    "id": "dn-executioncontext",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Как AsyncLocal передаёт идентификатор запроса при смене потока?",
+    "a": "AsyncLocal относится к логическому контексту выполнения. При планировании обычной Task контекст передаётся в дочернее выполнение. Это позволяет передать correlation ID, даже когда код продолжится на другом потоке.",
+    "steps": [
+      "Присвойте AsyncLocal значение outer и запустите Task.Run. Внутри задачи начальное значение тоже outer.",
+      "В дочернем контексте замените значение на inner. Чтение там вернёт inner.",
+      "После await в родительском контексте остаётся outer. Если бы обе стороны хранили один изменяемый объект, изменение его полей было бы общим."
+    ],
+    "follow": "Отключает ли ConfigureAwait(false) этот перенос? Он относится к выбору контекста планирования продолжения. Поток ExecutionContext и значений AsyncLocal по умолчанию сохраняется.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.asynclocal-1",
+    "code": "var id = new AsyncLocal<string?> { Value = \"outer\" };\nawait Task.Run(() => { Console.WriteLine(id.Value); id.Value = \"inner\"; });\nConsole.WriteLine(id.Value);"
+  },
+  {
+    "id": "dn-arraypool",
+    "topic": "Платформа и память",
+    "level": "Практика",
+    "q": "Кому принадлежит буфер из ArrayPool и какую длину передавать дальше?",
+    "a": "Rent возвращает массив длиной как минимум с запрошенный размер. Его прежнее содержимое может сохраниться. Передавайте заполненный срез и возвращайте массив только после последнего использования всеми асинхронными операциями.",
+    "steps": [
+      "Арендуйте буфер на 4096 байт. Его Length может быть больше 4096.",
+      "ReadAsync записал только 87 байт. В WriteAsync передайте участок [0..87), иначе в ответ попадёт хвост старых данных.",
+      "Дождитесь записи и верните массив ровно один раз через finally. После Return пул вправе немедленно отдать его другому запросу."
+    ],
+    "follow": "Всегда ли пул уменьшает память процесса? Пул удерживает буферы для будущих операций. Сравните устойчивую память, выделения и стоимость очистки до и после изменения.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.buffers.arraypool-1.rent",
+    "code": "using System.Buffers;\n\nbyte[] rented = ArrayPool<byte>.Shared.Rent(4096);\ntry\n{\n    int read = await input.ReadAsync(rented.AsMemory(0, 4096), ct);\n    await output.WriteAsync(rented.AsMemory(0, read), ct);\n}\nfinally { ArrayPool<byte>.Shared.Return(rented, clearArray: true); }",
+    "interviewOrder": 3
+  },
+  {
+    "id": "dn-stackalloc",
+    "topic": "Платформа и память",
+    "level": "Практика",
+    "q": "Когда stackalloc ускоряет обработку и где появляется риск переполнения стека?",
+    "a": "stackalloc выделяет краткоживущий буфер в стеке текущего вызова. Он полезен для небольшого ограниченного размера. Выделения в цикле могут накапливаться до выхода из метода, а содержимое нужно инициализировать перед чтением.",
+    "steps": [
+      "Проверьте размер входа до выделения. Для больших запросов выберите массив или арендованный буфер.",
+      "Выделите рабочий Span один раз до цикла и заполняйте его перед каждым использованием.",
+      "После возврата из метода стековый буфер освобождён. Компилятор не позволит вернуть ссылку на него наружу."
+    ],
+    "follow": "Как выбрать порог? Учитывайте глубину стека, размер элемента и реальные входы. Порог в байтах важнее числа элементов.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/stackalloc",
+    "code": "Span<int> bins = stackalloc int[16];\nbins.Clear();\nforeach (byte item in new byte[] { 1, 17, 18 }) bins[item & 15]++;\nConsole.WriteLine(bins[1]);"
+  },
+  {
+    "id": "dn-weakref",
+    "topic": "Платформа и память",
+    "level": "Глубже",
+    "q": "Можно ли реализовать обязательное хранение значения через WeakReference<T>?",
+    "a": "Слабая ссылка даёт шанс повторно использовать ещё живой объект. Если сильных ссылок больше нет, GC может его собрать. Логика должна допускать промах в любой момент до получения сильной ссылки.",
+    "steps": [
+      "Пока объект доступен из живого владельца, TryGetTarget обычно возвращает его и даёт локальную сильную ссылку.",
+      "Уберите последнего владельца. После подходящей сборки weak reference может больше не находить цель.",
+      "При промахе создайте значение заново или получите его из постоянного источника. При успехе используйте переменную, которую вернул TryGetTarget."
+    ],
+    "follow": "Можно ли задать слабой ссылке TTL? Срок жизни определяется достижимостью и сборками. Для предсказуемой политики вытеснения нужен явный кэш.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/weak-references",
+    "code": ""
+  },
+  {
+    "id": "dn-pinned",
+    "topic": "Платформа и память",
+    "level": "Глубже",
+    "q": "Почему адрес managed-массива нельзя навсегда запомнить в нативном коде?",
+    "a": "GC может перемещать живой объект при уплотнении кучи, обновляя управляемые ссылки. Для нативного указателя на такой объект нужна гарантия неподвижности на всё время его использования.",
+    "steps": [
+      "Перед синхронным нативным вызовом fixed закрепляет объект и делает доступным его текущий адрес.",
+      "Пока выполняется блок, GC может работать, но не вправе переместить закреплённый объект.",
+      "После выхода из блока указатель перестаёт быть пригодным для будущего callback. Для асинхронного владения требуется отдельный протокол срока жизни."
+    ],
+    "follow": "Стоит ли закрепить все буферы навсегда? Длительное закрепление может ограничить уплотнение и усилить фрагментацию. Измерьте время удержания и частоту межъязыковых вызовов.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/fixed",
+    "code": ""
+  },
+  {
+    "id": "dn-finalize",
+    "topic": "Платформа и память",
+    "level": "Глубже",
+    "q": "Почему финализаторы увеличивают время жизни объектов и зачем SafeHandle?",
+    "a": "Для объекта с финализатором среде исполнения нужно дать финализатору шанс отработать. Это задерживает освобождение памяти и не гарантирует быстрого закрытия внешнего ресурса. SafeHandle инкапсулирует владение дескриптором и его резервное освобождение.",
+    "steps": [
+      "Когда недостижимый финализируемый объект найден, runtime ставит его на обработку финализатором вместо немедленного освобождения.",
+      "Поток финализаторов вызывает cleanup позже. Долгая блокировка в одном финализаторе задерживает остальные.",
+      "Если объект не был воскрешён, последующая сборка может освободить память. Для своевременного закрытия вызывающий код использует Dispose."
+    ],
+    "follow": "Нужен ли финализатор обёртке над SafeHandle? Обычно достаточно передать Dispose принадлежащему SafeHandle. Собственная финализация обёртки дублировала бы резервное освобождение.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/implementing-dispose",
+    "code": ""
+  },
+  {
+    "id": "dn-gcroot",
+    "topic": "Платформа и память",
+    "level": "Глубже",
+    "q": "Как доказать утечку подписчиков, если GC регулярно освобождает память?",
+    "a": "Исследуйте удерживаемые объекты после одинаковых циклов нагрузки. Размер выделений описывает оборот, а утечку подтверждает растущий живой граф и путь от корня к объектам, которые должны были исчезнуть.",
+    "steps": [
+      "Повторите цикл создания и закрытия экрана и сравните число оставшихся экземпляров после сопоставимых сборок.",
+      "В дампе найдите один такой экземпляр. Команда gcroot покажет, например, путь от singleton-издателя через делегат к экрану.",
+      "Исправьте снятие подписки и повторите тот же эксперимент. При корректном исправлении лишние экземпляры больше не накапливаются."
+    ],
+    "follow": "Достаточен ли рост рабочего набора процесса? Нет. В него входят зарезервированные страницы, нативные буферы и другие компоненты. Сопоставьте снимок managed-кучи с общей памятью процесса.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-memory-leak",
+    "code": "",
+    "interviewOrder": 2
+  },
+  {
+    "id": "dn-concurrent-factory",
+    "topic": "Коллекции и LINQ",
+    "level": "Глубже",
+    "q": "Гарантирует ли GetOrAdd, что фабрика вызовется один раз?",
+    "a": "ConcurrentDictionary защищает публикацию одного значения по ключу. Фабрики могут выполняться конкурентно вне внутренних блокировок. Поэтому побочные эффекты фабрики могут произойти несколько раз.",
+    "steps": [
+      "Потоки A и B одновременно не находят ключ и начинают создавать значения.",
+      "A первым вставляет свой результат. Когда B пытается опубликовать свой, ключ уже существует.",
+      "Оба GetOrAdd возвращают опубликованное значение A, но работа фабрики B уже выполнена."
+    ],
+    "follow": "Как один раз запустить дорогую загрузку в процессе? Храните Lazy<T> с ExecutionAndPublication и вызывайте Value только у возвращённого GetOrAdd экземпляра. Решите, как удалять закэшированную ошибку при допустимом повторе.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.concurrent.concurrentdictionary-2.getoradd",
+    "code": "using System.Collections.Concurrent;\n\nvar cache = new ConcurrentDictionary<string, Lazy<int>>();\nint CountLetters(string key) => cache.GetOrAdd(key,\n    static k => new Lazy<int>(() => k.Length)).Value;\nConsole.WriteLine(CountLetters(\"north\"));",
+    "interviewOrder": 4
+  },
+  {
+    "id": "dn-concurrentqueue",
+    "topic": "Коллекции и LINQ",
+    "level": "Практика",
+    "q": "Почему Count > 0 перед Dequeue не годится при нескольких потребителях?",
+    "a": "Количество относится к одному моменту, а извлечение производится в другой. ConcurrentQueue.TryDequeue выполняет конкурентно безопасную попытку получить и убрать один элемент. Сама очередь не предоставляет асинхронного ожидания новых данных.",
+    "steps": [
+      "Два потребителя наблюдают Count == 1. Между этим наблюдением и следующим вызовом проходят другие операции.",
+      "Первый TryDequeue извлекает элемент. Второй возвращает false; это нормальный исход и не требует перезапуска очереди.",
+      "Если следующий элемент появится через секунду, цикл с непрерывными TryDequeue потратит CPU. Для асинхронного ожидания удобен Channel."
+    ],
+    "follow": "Можно ли вывести из пустой очереди, что работа завершена? Производитель может добавить ещё. Завершение приёма и окончание обработки нужны как отдельные состояния.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.concurrent.concurrentqueue-1.trydequeue",
+    "code": ""
+  },
+  {
+    "id": "dn-frozen",
+    "topic": "Коллекции и LINQ",
+    "level": "Практика",
+    "q": "Когда FrozenDictionary выгоднее обычного Dictionary или ImmutableDictionary?",
+    "a": "FrozenDictionary оптимизирован для многократного чтения после единовременного построения. ImmutableDictionary удобен, когда нужно создавать изменённые версии с разделением структуры. Частые полные перестроения могут свести на нет выигрыш frozen-формы.",
+    "steps": [
+      "На старте загрузите таблицу кодов и выберите нужный comparer.",
+      "Вызовите ToFrozenDictionary один раз. После публикации читатели выполняют TryGetValue без координации записей.",
+      "При редком обновлении постройте и опубликуйте новый экземпляр целиком. Измерьте цену построения отдельно от средней цены поиска."
+    ],
+    "follow": "Можно ли хранить в нём изменяемый объект? Да, фиксируется набор ключей и значений-ссылок. За синхронизацию вложенного объекта по-прежнему отвечает приложение.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.collections.frozen.frozendictionary-2",
+    "code": "using System.Collections.Frozen;\n\nvar labels = new Dictionary<string, int> { [\"ok\"] = 200 }\n    .ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);\nConsole.WriteLine(labels[\"OK\"]);"
+  },
+  {
+    "id": "dn-iterator-dispose",
+    "topic": "Язык C#",
+    "level": "Глубже",
+    "q": "Когда выполняется finally в итераторе с yield return, если потребитель вышел через break?",
+    "a": "Вызов iterator-метода создаёт перечислимое состояние. Первый MoveNext начинает выполнять тело. foreach освобождает перечислитель при выходе, поэтому активный finally итератора выполняется и при раннем break.",
+    "steps": [
+      "При создании последовательности тело ещё не открыло ресурс.",
+      "Первый MoveNext открывает ресурс и доходит до yield return. Ресурс остаётся открытым на паузе.",
+      "Потребитель делает break. Dispose перечислителя проводит управление через finally, где ресурс закрывается."
+    ],
+    "follow": "Что если вручную вызвать GetEnumerator и бросить его без Dispose? Детерминированного выхода через finally при таком использовании ожидать нельзя. Используйте using для ручного перечисления.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/yield",
+    "code": "static IEnumerable<int> Items()\n{\n    try { yield return 1; yield return 2; }\n    finally { Console.WriteLine(\"Закрыто\"); }\n}\nforeach (var i in Items()) { Console.WriteLine(i); break; }"
+  },
+  {
+    "id": "dn-ref-copy",
+    "topic": "Язык C#",
+    "level": "Глубже",
+    "q": "Почему изменение локальной структуры не обновляет элемент списка?",
+    "a": "Индексатор List<T> возвращает T по значению. При T-структуре локальная переменная получает копию. Массив предоставляет доступ к элементу по ссылке, поэтому ref local может изменить сам элемент массива.",
+    "steps": [
+      "Прочтите var p = points[0], где points — List<(int X, int Y)>. Создана независимая копия пары.",
+      "После p.X++ чтение points[0].X даёт прежнее значение. Присваивание points[0] = p явно сохраняет копию назад.",
+      "Для массива ref var item = ref array[0] создаёт псевдоним ячейки. Изменение item.X видно сразу в array[0]."
+    ],
+    "follow": "Почему нельзя бездумно заменить список на span поверх его хранения? Добавление или удаление элементов может изменить буфер и нарушить допущения о сроке жизни представления.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/declarations",
+    "code": "List<(int X, int Y)> points = [(1, 2)];\nvar point = points[0];\npoint.X++;\nConsole.WriteLine(points[0].X);\npoints[0] = point;\nConsole.WriteLine(points[0].X);"
+  },
+  {
+    "id": "dn-exception-filter",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Когда вычисляется фильтр catch ... when и что происходит, если он вернул false?",
+    "a": "Фильтр участвует в поиске обработчика до раскрутки стека до него. Если он отклоняет исключение, поиск продолжается с исходным исключением. Это удобно, когда один тип ошибки имеет несколько семантически разных случаев.",
+    "steps": [
+      "Метод выбрасывает OperationCanceledException. Runtime ищет подходящий catch по типу.",
+      "Условие when проверяет состояние токена запроса. При false обработчик пропускается, исключение ищет следующий подходящий catch.",
+      "При true runtime выполняет нужные finally по пути и передаёт управление выбранному обработчику."
+    ],
+    "follow": "Почему лучше не менять состояние в фильтре? Он выполняется во время поиска, когда finally ещё могли не восстановить инварианты. Ошибка самого фильтра обычно трактуется как false.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/exception-handling-statements",
+    "code": "// work — Task, requestToken — CancellationToken запроса.\ntry { await work.WaitAsync(requestToken); }\ncatch (OperationCanceledException) when (requestToken.IsCancellationRequested)\n{\n    Console.WriteLine(\"Клиент отменил ожидание\");\n}"
+  },
+  {
+    "id": "dn-required",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Гарантирует ли required корректное непустое значение после создания объекта?",
+    "a": "required заставляет компилятор проверить наличие инициализации члена при обычном создании объекта. Это не проверка доменных правил. init ограничивает период присваивания и тоже не валидирует значение.",
+    "steps": [
+      "Объявите required string Email с init. Обычный new без Email получит ошибку сборки.",
+      "Передайте пустую строку: требование присваивания выполнено, но email по-прежнему некорректен.",
+      "Валидируйте значение при создании доменного объекта. Если нужна поддержка сериализации, проверьте поведение конкретного десериализатора на пропущенном и пустом поле."
+    ],
+    "follow": "Зачем осторожно применять SetsRequiredMembers? Атрибут сообщает компилятору, что конструктор уже заполнил обязательные члены. Инвариант внутри конструктора разработчик обеспечивает сам.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/required",
+    "code": "public sealed class Contact\n{\n    public required string Email { get; init; }\n}\n// new Contact { Email = \"\" } допустим для компилятора."
+  },
+  {
+    "id": "dn-interpolation",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Как форма строки влияет на стоимость логирования в горячем цикле?",
+    "a": "Интерполяция в параметр string создаёт готовый текст до вызова метода. Структурированный шаблон сохраняет поля. Для горячих путей source-generated LoggerMessage также сокращает упаковку значений и накладные расходы при отключённом уровне.",
+    "steps": [
+      "При LogDebug с заранее интерполированной строкой вычисляются выражения внутри фигурных скобок, даже если сообщение будет отброшено.",
+      "В методе с LoggerMessage компилятор генерирует типизированный вызов с проверкой уровня.",
+      "Если сам аргумент дорог, например BuildSnapshot(), выражение аргумента всё равно вычислится до входа в метод. Вынесите его под явную проверку IsEnabled."
+    ],
+    "follow": "Как проверить выигрыш? Сравните выделения и пропускную способность на репрезентативном потоке сообщений при включённом и выключенном уровне.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/logger-message-generator",
+    "code": "public static partial class JobLog\n{\n    [Microsoft.Extensions.Logging.LoggerMessage(17, Microsoft.Extensions.Logging.LogLevel.Debug,\n        \"Задание {JobId} заняло {ElapsedMs} мс\")]\n    public static partial void Done(Microsoft.Extensions.Logging.ILogger logger, int jobId, long elapsedMs);\n}"
+  },
+  {
+    "id": "dn-broker-budget",
+    "topic": "Очереди между сервисами",
+    "level": "Глубже",
+    "q": "Очередь принимает 500 заказов в секунду, а обрабатывает 400. Когда закончится память?",
+    "a": "Если такой разрыв держится долго, очередь растёт на 100 заказов каждую секунду. Увеличение буфера даёт время пережить всплеск. Устойчивую скорость системы определяет самый медленный этап.",
+    "steps": [
+      "За минуту поступило 30 000 заказов. Обработчики закончили 24 000. Если никто не отклонял задания, в очереди и в работе осталось на 6 000 больше.",
+      "Пусть каждое ожидающее задание удерживает отдельный буфер 64 КиБ. Дополнительные 6 000 буферов занимают около 375 МиБ плюс служебные объекты. Если очередь во внешнем брокере, у процесса свой бюджет для уже полученных сообщений.",
+      "Когда входной поток снизится до 300/с, освободится запас 100 обработок в секунду. Для накопленных 6 000 потребуется ещё минута при тех же условиях.",
+      "Измерьте скорость поступления, завершения и возраст самого старого заказа. Задайте предел очереди и решите, что должен увидеть отправитель при заполнении."
+    ],
+    "follow": "Почему Channel с лимитом 100 может удерживать больше 100 буферов? Ещё 1 000 независимых вызовов WriteAsync могут ждать свободного места. Пока они ждут, их задания тоже занимают память. Ограничение нужно распространить до точки приёма работы.",
+    "source": "https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling",
+    "code": "",
+    "interviewOrder": 8
+  },
+  {
+    "id": "dn-broker-prefetch",
+    "topic": "Очереди между сервисами",
+    "level": "Глубже",
+    "q": "RabbitMQ показывает мало готовых сообщений, но пользователи ждут. Где заказы?",
+    "a": "Заказы могли уже попасть к потребителю и ждать обработки внутри его процесса. RabbitMQ считает доставленные сообщения без подтверждения отдельно. Prefetch ограничивает, сколько таких доставок может накопиться у потребителя.",
+    "steps": [
+      "У одного потребителя ручные подтверждения, prefetch равен 100 и один обработчик. Брокер доставил ему 100 заданий.",
+      "Пока первый заказ ждёт БД, ещё 99 уже выданы этому потребителю. На стороне брокера число ready уменьшилось, но число unacked выросло.",
+      "Если каждое сообщение весит 512 КиБ и все тела остаются в памяти одновременно, это около 50 МиБ только полезных данных. Замерьте память и время от доставки до подтверждения.",
+      "Уменьшите prefetch и повторите измерение при той же нагрузке. Меньший запас снижает объём работы у медленного клиента. Слишком маленький запас оставляет обработчик без работы между доставками."
+    ],
+    "follow": "Стоит ли добавить ещё десять обработчиков? Сначала проверьте, есть ли у БД свободные соединения и пропускная способность. Иначе ожидание просто переедет из RabbitMQ в пул соединений.",
+    "source": "https://www.rabbitmq.com/docs/confirms#channel-qos-prefetch",
+    "code": ""
+  },
+  {
+    "id": "dn-broker-ack-window",
+    "topic": "Очереди между сервисами",
+    "level": "Глубже",
+    "q": "Списание попало в БД, затем воркер упал до ack. Спишутся ли деньги дважды?",
+    "a": "Брокер может выдать заказ повторно. Защиту от второго списания обеспечивает правило на стороне хранилища: обработка одного идентификатора должна менять баланс только один раз.",
+    "steps": [
+      "Воркер получил сообщение с ID 42 и в транзакции записал этот ID в таблицу обработанных событий. На ID стоит уникальное ограничение.",
+      "В той же транзакции воркер изменил баланс и успешно выполнил commit. Процесс остановился раньше, чем брокер получил подтверждение.",
+      "При повторной доставке новый воркер пытается зарегистрировать тот же ID. Конфликт по ключу показывает, что предыдущее списание уже зафиксировано. Воркер пропускает изменение баланса и подтверждает доставку."
+    ],
+    "follow": "Поможет ли эта транзакция при вызове стороннего платёжного API? Она охватывает только свою БД. Для внешнего списания передавайте стабильный ключ идемпотентности и выясняйте итог операции при неопределённом ответе.",
+    "source": "https://www.rabbitmq.com/docs/confirms#automatic-requeueing",
+    "code": "",
+    "interviewOrder": 10
+  },
+  {
+    "id": "dn-broker-body-owner",
+    "topic": "Очереди между сервисами",
+    "level": "Глубже",
+    "q": "Можно ли сохранить ea.Body из обработчика RabbitMQ.Client и разобрать байты позже?",
+    "a": "В библиотеке RabbitMQ.Client 7.x тело доставки действительно во время вызова обработчика. Чтобы читать данные после возврата из него, разберите сообщение внутри обработчика или заранее скопируйте нужные байты.",
+    "steps": [
+      "В callback приходит ReadOnlyMemory<byte>. Это представление диапазона байтов. Свойство ReadOnly ограничивает запись через него, но не даёт вашему коду владение буфером.",
+      "Если положить само представление в локальную очередь и вернуть управление клиенту, библиотека получает право освободить или повторно использовать память. Позднее чтение нарушает контракт.",
+      "Если обработчику нужен только номер заказа, извлеките номер сразу. Если нужны все исходные байты, скопируйте их в собственный массив, а его уже передайте воркеру."
+    ],
+    "follow": "Достаточно ли копии, чтобы отправить ack? Копия решает вопрос о времени жизни байтов. Момент подтверждения зависит от того, допускается ли потеря задания при остановке процесса.",
+    "source": "https://www.rabbitmq.com/client-libraries/dotnet-api-guide#consumer-memory-safety",
+    "code": "// Внутри ReceivedAsync до возврата из обработчика.\nbyte[] ownedBody = ea.Body.ToArray();\nawait inbox.Writer.WriteAsync(ownedBody, cancellationToken);"
+  },
+  {
+    "id": "dn-broker-poison",
+    "topic": "Очереди между сервисами",
+    "level": "Глубже",
+    "q": "Одна некорректная запись постоянно возвращается в RabbitMQ. Почему от этого замедляются остальные?",
+    "a": "Немедленный возврат в исходную очередь может образовать цикл. Один и тот же обработчик снова тратит время на те же байты, а причина ошибки остаётся.",
+    "steps": [
+      "Потребитель ждёт целочисленное поле, но сообщение содержит строку. Каждый повтор детерминированно падает при десериализации ещё до обращения к БД.",
+      "Ветка ошибок возвращает доставку с requeue. Следующая попытка опять расходует процессор. Сопоставьте темп повторных доставок, ID и причину исключения.",
+      "Отделите постоянную ошибку формата от временной недоступности БД. Для временной ошибки ограничьте число попыток и добавьте задержку. Некорректную запись направьте на разбор.",
+      "Для маршрута через dead-letter exchange настройте обменник, привязанную очередь и права. Проверьте тестовым сообщением, что оно действительно дошло в место разбора."
+    ],
+    "follow": "Что нужно для безопасного возврата исправленных сообщений? Сохраните исходный ID и причину отказа. Повторяйте после исправления причины, ограничивая скорость и учитывая уже выполненные побочные эффекты.",
+    "source": "https://www.rabbitmq.com/docs/dlx",
+    "code": ""
+  },
+  {
+    "id": "dn-cpu-quota",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "У хоста 32 ядра, а контейнеру дали два. Сколько воркеров запускать для вычислений?",
+    "a": "Два одновременно считающих воркера — разумная стартовая точка эксперимента при лимите в два CPU. Пул может создать больше потоков. Общий бюджет процессорного времени от этого не увеличится.",
+    "steps": [
+      "Представьте восемь независимых заданий по одной секунде чистого счёта. Даже без накладных расходов это восемь процессорных секунд. При постоянном бюджете двух CPU они займут суммарно около четырёх секунд реального времени или больше.",
+      "Проверьте Environment.ProcessorCount из самого сервиса и реальные настройки контейнера. Учитывайте лимит времени CPU и привязку к процессорам. При дробной квоте возвращаемое целое число округляется вверх.",
+      "На одном и том же входе сравните число завершений в секунду и время самых медленных запросов при 1, 2 и 4 воркерах. Ищите также время принудительной паузы из-за исчерпания квоты."
+    ],
+    "follow": "Почему та же формула не годится для HTTP-клиента? Запрос может почти всё время ждать сеть. Число одновременно ожидающих запросов ограничивают возможности удалённого сервиса, соединения, память и бюджет задержки.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.environment.processorcount",
+    "code": ""
+  },
+  {
+    "id": "dn-array-layout",
+    "topic": "Платформа и память",
+    "level": "Глубже",
+    "q": "В массиве миллион структур Point. Сколько отдельных объектов увидит GC?",
+    "a": "В массиве значимого типа элементы лежат внутри самого массива. Для Point из двух int не нужно создавать отдельный управляемый объект на каждую точку.",
+    "steps": [
+      "Создайте Point[1_000_000], где Point — структура ровно с двумя полями int. Один массив уже содержит место для обеих координат каждой точки. В этом примере полезные данные занимают около 8 МБ.",
+      "Замените Point на класс. Новый массив того же размера теперь содержит миллион ссылок с начальным значением null. Для хранения координат придётся создать сами экземпляры и записать ссылки.",
+      "При обходе массива структур координаты соседних точек лежат рядом. В варианте с классами чтение координат требует перехода по ссылке. Сравните выделенные байты и время обхода на ваших данных."
+    ],
+    "follow": "Всегда ли выгодна структура? Большая структура дороже копируется по значению и может сама содержать ссылки. Учитывайте размер, операции записи и необходимость разделять одно изменяемое значение между владельцами.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/struct",
+    "code": "",
+    "interviewOrder": 1
   }
 ]

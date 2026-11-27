@@ -10,6 +10,11 @@ for (const track of ["dotnet", "rust"]) {
       const cards = JSON.parse(
         await readFile(new URL("../data/" + track + ".json", import.meta.url)),
       );
+      const route = cards
+        .filter((card) => card.interviewOrder)
+        .map((card) => card.interviewOrder)
+        .sort((a, b) => a - b);
+      assert.deepEqual(route, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
       const questions = new Set();
       assert.ok(cards.length >= 50);
       for (const card of cards) {
@@ -20,6 +25,12 @@ for (const track of ["dotnet", "rust"]) {
           );
         }
         assert.ok(["База", "Практика", "Глубже"].includes(card.level), card.id);
+        assert.ok(Array.isArray(card.steps) && card.steps.length >= 3, card.id);
+        assert.ok(
+          card.steps.every((step) => typeof step === "string" && step.trim()),
+          card.id,
+        );
+        assert.equal(new Set(card.steps).size, card.steps.length, card.id);
         assert.equal(new URL(card.source).protocol, "https:");
         assert.ok(!ids.has(card.id) && !questions.has(card.q), card.id);
         ids.add(card.id);

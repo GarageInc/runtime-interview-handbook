@@ -320,6 +320,19 @@ a {
 .answer h4 {
   margin: 18px 0 2px;
 }
+.steps {
+  margin: 6px 0 16px;
+  padding-inline-start: 1.8em;
+}
+.steps li {
+  padding-inline-start: 0.2em;
+  margin-block: 0.45em;
+  overflow-wrap: anywhere;
+}
+.steps li::marker {
+  color: var(--green);
+  font-weight: 650;
+}
 .answer h4 + p {
   margin: 4px 0 12px;
 }
