@@ -1,0 +1,7 @@
+[
+  {"Customer": "Ada", "Amount": 19.5, "Status": "paid"},
+  {"Customer": "Lin", "Amount": 30, "Status": "SHIPPED"},
+  {"Customer": "Ada", "Amount": 10.5, "Status": "Paid"},
+  {"Customer": "Sam", "Amount": 500, "Status": "cancelled"},
+  {"Customer": "Sam", "Amount": 9, "Status": "paid"}
+]

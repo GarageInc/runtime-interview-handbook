@@ -1,0 +1,612 @@
+[
+  {
+    "id": "rs-move",
+    "topic": "Владение и память",
+    "level": "База",
+    "q": "Кто освободит строку после передачи в функцию?",
+    "a": "Параметр типа String принимает владение. Перемещение переносит право уничтожить значение, буфер строки при этом остаётся на месте. Если функция вернёт String, владельцем снова станет вызывающий код.",
+    "code": "fn shout(mut text: String) -> String {\n    text.make_ascii_uppercase();\n    text\n}\nlet title = shout(String::from(\"rust\"));\nassert_eq!(title, \"RUST\");",
+    "follow": "Как сохранить доступ у вызывающей стороны? Для чтения достаточно передать &str. Для двух независимых владельцев содержимого потребуется копия или другой тип хранения.",
+    "source": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html"
+  },
+  {
+    "id": "rs-borrows",
+    "topic": "Владение и память",
+    "level": "База",
+    "q": "Когда допускаются несколько ссылок на одни данные?",
+    "a": "Может действовать несколько общих ссылок или одна эксклюзивная на перекрывающуюся область. Компилятор учитывает последнее использование заимствования. Это позволяет изменить коллекцию уже после последнего чтения через ссылку.",
+    "code": "let mut names = vec![\"Ada\"];\nlet first = &names[0];\nassert_eq!(*first, \"Ada\");\nnames.push(\"Lin\");",
+    "follow": "Почему нельзя удерживать ссылку на элемент и сделать push? Перевыделение буфера Vec может переместить элемент, и ссылка потеряет силу.",
+    "source": "https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html"
+  },
+  {
+    "id": "rs-copy",
+    "topic": "Владение и память",
+    "level": "База",
+    "q": "Что означают Copy и Clone в API?",
+    "a": "У Copy-типов обычное присваивание сохраняет исходное значение доступным и дублирует его представление. Clone вызывается явно. Реализация Clone для String копирует содержимое, у Arc увеличивает счётчик владельцев.",
+    "code": "let size = 32_u32;\nlet capacity = size;\nlet left = String::from(\"queue\");\nlet mut right = left.clone();\nright.push('s');\nassert_eq!((size, capacity, left.as_str()), (32, 32, \"queue\"));",
+    "follow": "Можно ли реализовать Copy для типа с Drop? Нет. После побитового копирования два деструктора могли бы освободить один ресурс.",
+    "source": "https://doc.rust-lang.org/std/marker/trait.Copy.html"
+  },
+  {
+    "id": "rs-str",
+    "topic": "Владение и память",
+    "level": "База",
+    "q": "Почему Rust запрещает обращение к строке по целому индексу?",
+    "a": "str хранит UTF-8. Смещение измеряется в байтах, один символ Unicode может занимать несколько байтов. chars() выдаёт скалярные значения, bytes() — байты. Пользовательский символ может состоять из нескольких скалярных значений.",
+    "code": "let s = \"ёж\";\nassert_eq!(s.len(), 4);\nassert_eq!(s.get(..2), Some(\"ё\"));\nassert_eq!(s.get(..1), None);",
+    "follow": "Как получить подстроку без паники? get(range) вернёт None при выходе за границы или разрезании кодовой точки.",
+    "source": "https://doc.rust-lang.org/std/primitive.str.html"
+  },
+  {
+    "id": "rs-lifetimes",
+    "topic": "Владение и память",
+    "level": "База",
+    "q": "Что выражает параметр времени жизни в возвращаемой ссылке?",
+    "a": "Он связывает допустимый срок использования результата со сроком входного заимствования. В примере результат указывает на часть исходной строки. Параметр времени жизни не способен продлить существование владельца.",
+    "code": "fn head<'a>(line: &'a str, separator: char) -> &'a str {\n    line.split(separator).next().unwrap_or(\"\")\n}",
+    "follow": "Можно ли опустить аннотацию? Да, если есть один входной ссылочный параметр, правила elision свяжут с ним выходную ссылку.",
+    "source": "https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html"
+  },
+  {
+    "id": "rs-static",
+    "topic": "Владение и память",
+    "level": "Практика",
+    "q": "Чем T: 'static отличается от &'static T?",
+    "a": "Ограничение T: 'static допускает хранение значения сколь угодно долго. Внутри T не должно быть ссылок с более коротким сроком. Собственный String удовлетворяет этому ограничению и может быть уничтожен сразу. Ссылка &'static T остаётся валидной до конца программы.",
+    "code": "",
+    "follow": "Почему tokio::spawn требует 'static? Задача может пережить породивший её стек. Регулярно помогает async move с данными, которыми задача владеет.",
+    "source": "https://doc.rust-lang.org/rust-by-example/scope/lifetime/static_lifetime.html"
+  },
+  {
+    "id": "rs-box",
+    "topic": "Владение и память",
+    "level": "База",
+    "q": "Когда нужен Box<T>?",
+    "a": "Box единолично владеет значением, обычно размещённым в куче. Указатель фиксированного размера позволяет описать рекурсивный тип конечного размера. При уничтожении Box уничтожается вложенное значение.",
+    "code": "enum Expr {\n    Number(i64),\n    Neg(Box<Expr>),\n}",
+    "follow": "Можно ли складывать реализации одного интерфейса в список? Vec<Box<dyn Trait>> может хранить значения разных размеров через указатели, если trait допускает динамическую диспетчеризацию.",
+    "source": "https://doc.rust-lang.org/book/ch15-01-box.html"
+  },
+  {
+    "id": "rs-rc",
+    "topic": "Владение и память",
+    "level": "Практика",
+    "q": "Зачем рядом с Rc существует Weak?",
+    "a": "Rc разделяет владение в одном потоке. Когда сильных ссылок больше нет, значение уничтожается. Если две вершины держат сильные ссылки друг на друга, счётчики не обнулятся. Обратную связь ребёнка с родителем удобно хранить как Weak.",
+    "code": "use std::rc::Rc;\nlet parent = Rc::new(String::from(\"root\"));\nlet link = Rc::downgrade(&parent);\ndrop(parent);\nassert!(link.upgrade().is_none());",
+    "follow": "Что происходит при обращении к уже удалённому родителю? Метод upgrade возвращает Option<Rc<T>>, поэтому отсутствие значения обрабатывается явно.",
+    "source": "https://doc.rust-lang.org/book/ch15-06-reference-cycles.html"
+  },
+  {
+    "id": "rs-interior",
+    "topic": "Владение и память",
+    "level": "Практика",
+    "q": "Как изменить состояние через &self в одном потоке?",
+    "a": "Cell заменяет значение целиком и подходит для небольшого счётчика. RefCell выдаёт охранные объекты для чтения и записи и проверяет правила заимствования во время исполнения. Их срок жизни определяет длительность заимствования.",
+    "code": "use std::cell::RefCell;\nlet batch = RefCell::new(vec![1]);\nlet guard = batch.borrow();\nassert!(batch.try_borrow_mut().is_err());\ndrop(guard);\nbatch.borrow_mut().push(2);",
+    "follow": "Что произойдёт при конфликте? borrow_mut паникует. try_borrow_mut позволяет обработать конфликт как обычную ошибку.",
+    "source": "https://doc.rust-lang.org/std/cell/index.html"
+  },
+  {
+    "id": "rs-cow",
+    "topic": "Владение и память",
+    "level": "Практика",
+    "q": "Как вернуть исходный текст без копирования, когда правки не нужны?",
+    "a": "Cow<'a, str> хранит заимствованный str либо собственный String. При первой правке to_mut материализует заимствованное значение. Выигрыш зависит от доли случаев без изменений.",
+    "code": "use std::borrow::Cow;\nfn sanitize(s: &str) -> Cow<'_, str> {\n    if s.contains('\\t') {\n        Cow::Owned(s.replace('\\t', \" \"))\n    } else {\n        Cow::Borrowed(s)\n    }\n}",
+    "follow": "Что вернёт into_owned? Уже принадлежащее значение будет перемещено, заимствованное придётся скопировать.",
+    "source": "https://doc.rust-lang.org/std/borrow/enum.Cow.html"
+  },
+  {
+    "id": "rs-drop",
+    "topic": "Владение и память",
+    "level": "Практика",
+    "q": "Как RAII освобождает файл и блокировку?",
+    "a": "Владелец ресурса освобождает его в Drop при выходе из области видимости, включая ранний return и раскручивание стека. Для раннего освобождения можно передать владельца в std::mem::drop или ограничить его блоком.",
+    "code": "",
+    "follow": "Можно ли гарантировать отправку последних данных из Drop? При abort деструкторы могут не выполниться, а Drop не возвращает ошибку записи. Для значимого результата вызывают явный flush или commit.",
+    "source": "https://doc.rust-lang.org/std/ops/trait.Drop.html"
+  },
+  {
+    "id": "rs-enum",
+    "topic": "Типы и обобщения",
+    "level": "База",
+    "q": "Как выразить состояния запроса без несовместимых полей?",
+    "a": "У каждого варианта enum свой набор данных. Успех содержит ответ, ошибка содержит причину, у ожидания нет полезной нагрузки. Исчерпывающий match заставляет учесть возможные состояния при изменении модели.",
+    "code": "enum Job { Waiting, Done(u64), Failed(String) }\nfn describe(job: &Job) -> String {\n    match job {\n        Job::Waiting => \"ожидает\".into(),\n        Job::Done(n) => format!(\"готово: {n}\"),\n        Job::Failed(reason) => reason.clone(),\n    }\n}",
+    "follow": "Чем опасна ветка _ во внутреннем перечислении? Новый вариант попадёт в неё автоматически, поэтому компилятор уже не укажет место, где нужно уточнить логику.",
+    "source": "https://doc.rust-lang.org/book/ch06-02-match.html"
+  },
+  {
+    "id": "rs-trait",
+    "topic": "Типы и обобщения",
+    "level": "База",
+    "q": "Как выбрать между impl Trait и dyn Trait?",
+    "a": "В аргументе impl Trait задаёт обобщённый параметр. Компилятор обычно создаёт отдельную специализацию для каждого конкретного типа. &dyn Trait вызывает метод через таблицу виртуальных функций и позволяет выбрать реализацию во время исполнения.",
+    "code": "use std::fmt::Display;\nfn generic(x: impl Display) -> String { x.to_string() }\nfn erased(x: &dyn Display) -> String { x.to_string() }",
+    "follow": "Можно ли вернуть разные типы из ветвей функции с -> impl Trait? Обычно за непрозрачным типом должна стоять одна конкретная реализация. Для разнородных ветвей подойдут enum либо Box<dyn Trait>.",
+    "source": "https://doc.rust-lang.org/book/ch18-02-trait-objects.html"
+  },
+  {
+    "id": "rs-dyn",
+    "topic": "Типы и обобщения",
+    "level": "Глубже",
+    "q": "Какие методы мешают использовать trait как dyn Trait?",
+    "a": "Для вызова через таблицу методов должна быть известна единая сигнатура. Обобщённый метод или метод, возвращающий Self, обычно исключают динамическую диспетчеризацию. Добавление where Self: Sized к такому методу сохраняет остальные методы доступными через объект.",
+    "code": "",
+    "follow": "Что с async fn в trait? Для обычного generic-клиента такой метод работает. Для интерфейса с динамической диспетчеризацией можно явно возвращать закреплённый Box с dyn Future.",
+    "source": "https://doc.rust-lang.org/reference/items/traits.html#dyn-compatibility"
+  },
+  {
+    "id": "rs-associated",
+    "topic": "Типы и обобщения",
+    "level": "Практика",
+    "q": "Когда связанный тип уместнее параметра trait?",
+    "a": "Связанный тип фиксируется выбором реализации для Self вместе с параметрами trait. Так у конкретного Iterator определён один Item. Параметр trait позволяет одному типу иметь несколько реализаций для разных аргументов.",
+    "code": "fn total(values: impl Iterator<Item = i64>) -> i64 {\n    values.sum()\n}",
+    "follow": "Как принять только итератор чисел? Ограничение Iterator<Item = i64> связывает Item с i64.",
+    "source": "https://doc.rust-lang.org/book/ch20-02-advanced-traits.html"
+  },
+  {
+    "id": "rs-newtype",
+    "topic": "Типы и обобщения",
+    "level": "Практика",
+    "q": "Почему для чужого типа нельзя произвольно реализовать чужой trait?",
+    "a": "Правила coherence требуют согласованного выбора реализации во всей программе. Orphan rules ограничивают реализации с внешним trait и внешними типами. Локальная обёртка позволяет определить поведение для собственного типа.",
+    "code": "struct UserId(u64);\nimpl std::fmt::Display for UserId {\n    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n        write!(f, \"user-{}\", self.0)\n    }\n}",
+    "follow": "Что даст обёртка над u64 в прикладной модели? UserId и OrderId станут разными типами. Компилятор заметит перепутанные аргументы.",
+    "source": "https://doc.rust-lang.org/book/ch20-02-advanced-traits.html"
+  },
+  {
+    "id": "rs-fntraits",
+    "topic": "Типы и обобщения",
+    "level": "Практика",
+    "q": "Почему замыкание реализует FnOnce, FnMut или Fn?",
+    "a": "FnOnce достаточно для одного вызова с передачей владения замыканием. FnMut допускает повторный вызов через &mut self, Fn — через &self. Способ использования захваченных данных внутри тела определяет доступные реализации.",
+    "code": "let prefix = String::from(\"api\");\nlet label = move |id: u32| format!(\"{prefix}/{id}\");\nassert_eq!(label(1), \"api/1\");\nassert_eq!(label(2), \"api/2\");",
+    "follow": "Делает ли move замыкание обязательно одноразовым? move меняет способ захвата. Если тело только читает строку, замыкание всё ещё может реализовывать Fn.",
+    "source": "https://doc.rust-lang.org/book/ch13-01-closures.html"
+  },
+  {
+    "id": "rs-conversion",
+    "topic": "Типы и обобщения",
+    "level": "База",
+    "q": "Когда выбирать From, TryFrom или AsRef?",
+    "a": "From выражает естественное преобразование без ошибки и даёт Into автоматически. TryFrom возвращает Result при возможной потере допустимости. AsRef предоставляет дешёвое ссылочное представление для чтения.",
+    "code": "let port = u16::try_from(80_000_u32);\nassert!(port.is_err());",
+    "follow": "Почему не использовать as для проверки диапазона? Сужающее числовое приведение может тихо отбросить старшие биты. try_from позволяет явно обработать переполнение.",
+    "source": "https://doc.rust-lang.org/std/convert/index.html"
+  },
+  {
+    "id": "rs-never",
+    "topic": "Типы и обобщения",
+    "level": "Глубже",
+    "q": "Как в современном Rust выразить заведомо невозможную ошибку?",
+    "a": "В Rust 1.100 тип ! можно указывать как параметр Result. У ! нет значений, поэтому Err невозможно построить безопасным кодом. Компилятор принимает исчерпывающий разбор только варианта Ok.",
+    "code": "fn read_constant() -> Result<u16, !> { Ok(443) }\nlet Ok(port) = read_constant();\nassert_eq!(port, 443);",
+    "follow": "Где это применить? Универсальный адаптер для операций с ошибками может использовать Result<Value, !> для источника, который всегда выдаёт корректный результат.",
+    "source": "https://blog.rust-lang.org/2026/11/12/Rust-1.100.0/"
+  },
+  {
+    "id": "rs-slice",
+    "topic": "Коллекции и итераторы",
+    "level": "База",
+    "q": "Зачем принимать &[T], если вызывающий код хранит Vec<T>?",
+    "a": "Срез заимствует непрерывную область памяти и хранит длину. Одна сигнатура работает с массивом, Vec и частью буфера без выделения памяти. Для изменения размера получатель должен иметь другой интерфейс, например &mut Vec<T>.",
+    "code": "fn adjust(xs: &mut [i32]) {\n    if xs.len() >= 2 {\n        let (left, right) = xs.split_at_mut(1);\n        right[0] += left[0];\n    }\n}",
+    "follow": "Как получить две независимые изменяемые области? split_at_mut проверяет границу и отдаёт неперекрывающиеся срезы.",
+    "source": "https://doc.rust-lang.org/std/primitive.slice.html"
+  },
+  {
+    "id": "rs-vec",
+    "topic": "Коллекции и итераторы",
+    "level": "База",
+    "q": "Почему push в Vec обычно быстрый, но иногда дорогой?",
+    "a": "Vec хранит длину и ёмкость непрерывного буфера. Пока свободное место есть, добавление в конец занимает O(1). Когда буфер заполняется, рост может потребовать переноса всех элементов. Амортизированная стоимость добавления остаётся O(1).",
+    "code": "let mut values = Vec::with_capacity(256);\nassert!(values.is_empty());\nvalues.extend(0..256);",
+    "follow": "Когда полезен with_capacity? Если размер результата можно оценить заранее, резерв уменьшит число перевыделений. Фактическая длина после резервирования равна нулю.",
+    "source": "https://doc.rust-lang.org/std/vec/struct.Vec.html"
+  },
+  {
+    "id": "rs-maps",
+    "topic": "Коллекции и итераторы",
+    "level": "Практика",
+    "q": "Как считать частоты за один поиск по ключу?",
+    "a": "HashMap::entry возвращает занятое или свободное место. or_default создаёт начальное значение только при отсутствии ключа и выдаёт &mut V для обновления. Для упорядоченного обхода и диапазонов уместен BTreeMap.",
+    "code": "use std::collections::HashMap;\nlet mut freq = HashMap::<&str, usize>::new();\nfor word in \"код тест код\".split_whitespace() {\n    *freq.entry(word).or_default() += 1;\n}\nassert_eq!(freq[\"код\"], 2);",
+    "follow": "Можно ли использовать &str вместо String? Можно, если текст живёт дольше всех заимствованных ключей. Иначе ключи стоит сделать собственными.",
+    "source": "https://doc.rust-lang.org/std/collections/hash_map/struct.HashMap.html"
+  },
+  {
+    "id": "rs-iter",
+    "topic": "Коллекции и итераторы",
+    "level": "База",
+    "q": "Чем отличаются iter, iter_mut и into_iter у Vec?",
+    "a": "iter выдаёт &T, iter_mut выдаёт &mut T. Вызов into_iter на самом Vec передаёт элементы во владение потребителю. Адаптеры map и filter ленивы, обработку запускает потребитель, например sum или collect.",
+    "code": "let names = vec![String::from(\"Анна\"), String::from(\"Ли\")];\nlet letters: usize = names.iter().map(|s| s.chars().count()).sum();\nassert_eq!(letters, 6);",
+    "follow": "Как избежать временного Vec? Если нужен только итог, вызовите sum, fold, find или any прямо на цепочке.",
+    "source": "https://doc.rust-lang.org/book/ch13-02-iterators.html"
+  },
+  {
+    "id": "rs-collect",
+    "topic": "Коллекции и итераторы",
+    "level": "Практика",
+    "q": "Как разобрать числа и вернуть первую ошибку без ручного цикла?",
+    "a": "Тип результата collect выбирает реализацию FromIterator. Для Result<Vec<_>, _> сборка прекращается на первом Err. filter_map с parse().ok() пропустил бы некорректные записи, что меняет контракт.",
+    "code": "fn ports(s: &str) -> Result<Vec<u16>, std::num::ParseIntError> {\n    s.split(',').map(str::parse).collect()\n}\nassert!(ports(\"80,oops,443\").is_err());",
+    "follow": "Как узнать номер строки с ошибкой? Добавьте enumerate перед map и преобразуйте ошибку через map_err, записав индекс в собственный тип.",
+    "source": "https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.collect"
+  },
+  {
+    "id": "rs-option",
+    "topic": "Ошибки и API",
+    "level": "База",
+    "q": "Чем Option отличается от Result в сигнатуре поиска?",
+    "a": "Option выражает допустимое отсутствие результата. Result несёт причину сбоя. Для запроса к базе Result<Option<Row>, DbError> различает отсутствие совпадения и недоступность хранилища.",
+    "code": "fn first_word(s: &str) -> Result<&str, &'static str> {\n    s.split_whitespace().next().ok_or(\"пустая строка\")\n}",
+    "follow": "Как превратить отсутствие в ошибку предметной области? ok_or подходит для готовой ошибки, ok_or_else создаёт её лениво.",
+    "source": "https://doc.rust-lang.org/std/option/enum.Option.html"
+  },
+  {
+    "id": "rs-question",
+    "topic": "Ошибки и API",
+    "level": "База",
+    "q": "Что делает оператор ? при работе с Result?",
+    "a": "На Ok он извлекает значение. На Err завершает текущую функцию или замыкание и позволяет преобразовать ошибку в совместимый тип, обычно через From. Функция явно сообщает о возможности ошибки своим возвращаемым типом.",
+    "code": "fn scale(s: &str) -> Result<i64, std::num::ParseIntError> {\n    let value: i32 = s.parse()?;\n    Ok(i64::from(value) * 100)\n}",
+    "follow": "Можно ли использовать ? внутри map, если замыкание возвращает число? Замыкание должно возвращать совместимый результат. Обычно собирают Iterator<Item = Result<T, E>> в Result<Vec<T>, E>.",
+    "source": "https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html"
+  },
+  {
+    "id": "rs-error-types",
+    "topic": "Ошибки и API",
+    "level": "Практика",
+    "q": "Как выбрать между thiserror и anyhow?",
+    "a": "thiserror выводит Error и Display для прикладного enum. Потребитель может сопоставить вариант и выбрать действие. anyhow::Result удобен на границе приложения, где разные ошибки собираются в один отчёт с цепочкой контекста.",
+    "code": "#[derive(Debug, thiserror::Error)]\nenum LoadError {\n    #[error(\"не удалось прочитать файл\")]\n    Io(#[from] std::io::Error),\n    #[error(\"пустая конфигурация\")]\n    Empty,\n}",
+    "follow": "Как избежать потери первопричины? Храните ошибку в поле с #[source] или #[from]. В приложении добавляйте .context(...) поверх исходного Result.",
+    "source": "https://docs.rs/thiserror/latest/thiserror/"
+  },
+  {
+    "id": "rs-panic",
+    "topic": "Ошибки и API",
+    "level": "Практика",
+    "q": "Когда panic! уместна и что увидит вызывающий код?",
+    "a": "Паника обозначает нарушение предположений программы. Для предсказуемых ситуаций, например недоступного файла, Result даёт вызывающему коду путь восстановления. При unwind вызываются деструкторы на раскручиваемом стеке, при panic=abort процесс завершается.",
+    "code": "",
+    "follow": "Зачем expect, если есть unwrap? Сообщение expect может назвать инвариант, который должен был обеспечить успех. Для пользовательского ввода лучше вернуть ошибку.",
+    "source": "https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html"
+  },
+  {
+    "id": "rs-send-sync",
+    "topic": "Потоки и синхронизация",
+    "level": "База",
+    "q": "Какие гарантии дают Send и Sync?",
+    "a": "Send означает, что владение значением можно безопасно передать в другой поток. T: Sync означает, что &T можно безопасно передать между потоками. Компилятор автоматически выводит эти свойства для многих составных типов по свойствам полей.",
+    "code": "",
+    "follow": "Достаточно ли Arc, чтобы разделить любой тип? Arc синхронизирует счётчик владельцев. Например, Arc<RefCell<T>> сохраняет ограничения RefCell на конкурентный доступ.",
+    "source": "https://doc.rust-lang.org/book/ch16-04-extensible-concurrency-sync-and-send.html"
+  },
+  {
+    "id": "rs-mutex",
+    "topic": "Потоки и синхронизация",
+    "level": "Практика",
+    "q": "Как несколько потоков могут изменять общий счётчик?",
+    "a": "Arc разделяет владение, Mutex выдаёт эксклюзивный доступ через guard. Блокировка снимается при выходе guard из области видимости. Для счётчика без связанных полей часто достаточно AtomicUsize.",
+    "code": "use std::sync::{Arc, Mutex};\nlet count = Arc::new(Mutex::new(0));\nlet shared = Arc::clone(&count);\nlet worker = std::thread::spawn(move || *shared.lock().unwrap() += 1);\nworker.join().unwrap();\nassert_eq!(*count.lock().unwrap(), 1);",
+    "follow": "Что произойдёт при панике под std::sync::Mutex? Следующий lock может вернуть PoisonError. Прежде чем продолжать, нужно решить, сохранились ли инварианты состояния.",
+    "source": "https://doc.rust-lang.org/std/sync/struct.Mutex.html"
+  },
+  {
+    "id": "rs-atomic",
+    "topic": "Потоки и синхронизация",
+    "level": "Глубже",
+    "q": "Когда Relaxed достаточно для атомарного счётчика?",
+    "a": "Relaxed обеспечивает атомарность операции с этой переменной. Это подходит независимой метрике числа запросов. Если другой поток по флагу читает дополнительные данные, требуется протокол синхронизации, например Release для публикации и Acquire при наблюдении.",
+    "code": "use std::sync::atomic::{AtomicU64, Ordering};\nstatic REQUESTS: AtomicU64 = AtomicU64::new(0);\nREQUESTS.fetch_add(1, Ordering::Relaxed);",
+    "follow": "Почему load и следующий store не заменяют fetch_add? Каждый из них атомарен отдельно. Два потока могут прочитать одно старое число и потерять одно обновление.",
+    "source": "https://doc.rust-lang.org/std/sync/atomic/enum.Ordering.html"
+  },
+  {
+    "id": "rs-scoped",
+    "topic": "Потоки и синхронизация",
+    "level": "Практика",
+    "q": "Как поток может заимствовать локальный буфер без Arc?",
+    "a": "std::thread::scope ограничивает срок жизни дочерних потоков. К выходу из scope все они завершены, поэтому могут брать ссылки на внешние локальные данные. Независимые изменяемые части можно раздать через split_at_mut.",
+    "code": "let mut data = [0_u8; 8];\nlet (a, b) = data.split_at_mut(4);\nstd::thread::scope(|scope| {\n    scope.spawn(|| a.fill(1));\n    scope.spawn(|| b.fill(2));\n});\nassert_eq!(data, [1,1,1,1,2,2,2,2]);",
+    "follow": "Как передать панику вызывающему коду? Явный join возвращает Result. Если дочерний scoped-поток запаниковал и его не присоединили вручную, scope сам распространит панику.",
+    "source": "https://doc.rust-lang.org/std/thread/fn.scope.html"
+  },
+  {
+    "id": "rs-rayon",
+    "topic": "Потоки и синхронизация",
+    "level": "Практика",
+    "q": "Когда применить Rayon вместо асинхронной задачи?",
+    "a": "Rayon делит вычисления над независимыми элементами между рабочими потоками. Это подходит для обработки изображений и агрегирования больших массивов. Размер входа должен оправдывать расходы на распределение работы.",
+    "code": "use rayon::prelude::*;\nlet values: Vec<u64> = (1..=10_000).collect();\nlet squares: u64 = values.par_iter().map(|&n| n * n).sum();\nassert!(squares > 0);",
+    "follow": "Всегда ли параллельная сумма совпадёт с последовательной? Сложение чисел с плавающей точкой чувствительно к порядку группировки. Произвольный порядок редукции меняет округление.",
+    "source": "https://docs.rs/rayon/latest/rayon/"
+  },
+  {
+    "id": "rs-future",
+    "topic": "Async и Tokio",
+    "level": "База",
+    "q": "Что происходит при вызове async fn до первого await?",
+    "a": "Вызов возвращает Future, представляющий вычисление. Код внутри начнёт исполняться при опросе. Если операция не готова, Future возвращает Pending и организует пробуждение. Executor снова опрашивает задачу, когда она сможет продвинуться.",
+    "code": "async fn answer() -> usize { 42 }\nasync fn run() {\n    let pending = answer();\n    assert_eq!(pending.await, 42);\n}",
+    "follow": "Создаёт ли await поток? await позволяет задаче приостановиться. Время на этом рабочем потоке может получить другая готовая задача.",
+    "source": "https://doc.rust-lang.org/std/future/trait.Future.html"
+  },
+  {
+    "id": "rs-join",
+    "topic": "Async и Tokio",
+    "level": "Практика",
+    "q": "Когда выбрать tokio::join!, а когда spawn?",
+    "a": "join! совмещает ожидание нескольких future внутри одной задачи. spawn регистрирует отдельную задачу у планировщика и возвращает JoinHandle. Для многопоточного spawn нужны Send и 'static у future и результата.",
+    "code": "async fn both() -> (u32, u32) {\n    tokio::join!(async { 3 }, async { 5 })\n}",
+    "follow": "Если одна ветка join! вернула Err, остальные прекратятся? join! дождётся всех результатов. try_join! вернёт первую ошибку и уничтожит всё ещё ожидающие вложенные future.",
+    "source": "https://docs.rs/tokio/latest/tokio/macro.join.html"
+  },
+  {
+    "id": "rs-blocking",
+    "topic": "Async и Tokio",
+    "level": "Практика",
+    "q": "Чем опасно читать большой файл через блокирующий API внутри async fn?",
+    "a": "Пока поток занят синхронным вызовом, он не опрашивает другие задачи. Для короткой операции с блокирующим API подойдёт spawn_blocking. Для длительной параллельной обработки полезен выделенный пул и ограничение числа работ.",
+    "code": "async fn load(path: std::path::PathBuf) -> anyhow::Result<String> {\n    let contents = tokio::task::spawn_blocking(move || std::fs::read_to_string(path)).await??;\n    Ok(contents)\n}",
+    "follow": "Можно ли прервать начатый spawn_blocking вызовом abort? Уже запущенное замыкание продолжит работу. Для остановки ему нужен собственный механизм отмены.",
+    "source": "https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html"
+  },
+  {
+    "id": "rs-async-mutex",
+    "topic": "Async и Tokio",
+    "level": "Практика",
+    "q": "Почему не стоит удерживать std::sync::MutexGuard через await?",
+    "a": "Пока задача ожидает, критическая секция остаётся занятой. Блокирующий lock другой задачи может остановить рабочий поток. Guard также может нарушить требование Send у spawn. Локальный блок позволяет извлечь данные, отпустить блокировку и только затем ждать.",
+    "code": "",
+    "follow": "Когда нужен tokio::sync::Mutex? Когда ресурс действительно должен оставаться эксклюзивным при асинхронной операции. Для коротких изменений структуры данных обычно достаточно обычного Mutex.",
+    "source": "https://docs.rs/tokio/latest/tokio/sync/struct.Mutex.html"
+  },
+  {
+    "id": "rs-channels",
+    "topic": "Async и Tokio",
+    "level": "Практика",
+    "q": "Как ограничить рост очереди, если обработчик отстаёт?",
+    "a": "У bounded mpsc есть ограничение ёмкости. В Tokio send().await ждёт свободного места, что передаёт нагрузку обратно производителю. try_send позволяет вместо ожидания сразу решить, какую работу отклонить.",
+    "code": "async fn one() {\n    let (tx, mut rx) = tokio::sync::mpsc::channel(8);\n    tx.send(42).await.unwrap();\n    drop(tx);\n    assert_eq!(rx.recv().await, Some(42));\n    assert_eq!(rx.recv().await, None);\n}",
+    "follow": "Как потребитель узнает о конце потока? После уничтожения всех Sender и чтения накопленных элементов recv().await вернёт None.",
+    "source": "https://docs.rs/tokio/latest/tokio/sync/mpsc/index.html"
+  },
+  {
+    "id": "rs-cancel",
+    "topic": "Async и Tokio",
+    "level": "Глубже",
+    "q": "Что отменяется, когда одна ветка tokio::select! выигрывает?",
+    "a": "Проигравшие future, которыми владеет select!, уничтожаются. Это может оборвать операцию после частичного прогресса. Для повторного ожидания в цикле важно проверить cancellation safety конкретного метода, например recv у Tokio mpsc сохраняет сообщение.",
+    "code": "",
+    "follow": "Остановится ли отдельная задача при уничтожении JoinHandle? Она продолжит работу отдельно. Для управляемой остановки нужен сигнал завершения или явный abort с ожиданием результата.",
+    "source": "https://docs.rs/tokio/latest/tokio/macro.select.html"
+  },
+  {
+    "id": "rs-pin",
+    "topic": "Async и Tokio",
+    "level": "Глубже",
+    "q": "Почему Future::poll принимает Pin<&mut Self>?",
+    "a": "После первого опроса сгенерированный автомат async fn может содержать внутренние ссылки на собственные поля. Для !Unpin закрепление поддерживает инвариант стабильного адреса до уничтожения. Это позволяет безопасно продолжать опрос.",
+    "code": "",
+    "follow": "Значит ли Pin обязательное размещение в куче? Нет. std::pin::pin! закрепляет значение локально. Box::pin удобно, когда нужно передавать закреплённое значение через владеющий указатель.",
+    "source": "https://doc.rust-lang.org/std/pin/index.html"
+  },
+  {
+    "id": "rs-semaphore",
+    "topic": "Async и Tokio",
+    "level": "Практика",
+    "q": "Как ограничить число одновременных исходящих запросов?",
+    "a": "Каждая операция получает разрешение Semaphore и удерживает его до завершения. Это ограничивает конкуренцию независимо от длительности запроса. Очередь ограниченной ёмкости отдельно ограничивает число работ, ожидающих обработки.",
+    "code": "use tokio::sync::Semaphore;\nasync fn limited(gate: &Semaphore) -> Result<(), tokio::sync::AcquireError> {\n    let _permit = gate.acquire().await?;\n    tokio::task::yield_now().await;\n    Ok(())\n}",
+    "follow": "Когда получать разрешение? Если создавать задачу на каждый элемент до acquire, можно накопить миллионы ожидающих задач. Получение разрешения до spawn ограничивает и этот рост.",
+    "source": "https://docs.rs/tokio/latest/tokio/sync/struct.Semaphore.html"
+  },
+  {
+    "id": "rs-serde",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "База",
+    "q": "Как разобрать JSON с camelCase в типизированную структуру?",
+    "a": "Serde выводит Deserialize через feature derive. serde_json::from_str возвращает Result и проверяет типы полей. Атрибут rename_all задаёт отображение имён, чтобы публичный формат и соглашения Rust могли различаться.",
+    "code": "#[derive(serde::Deserialize)]\n#[serde(rename_all = \"camelCase\")]\nstruct Account { user_id: u64 }\nlet account: Account = serde_json::from_str(r#\"{\"userId\":17}\"#).unwrap();\nassert_eq!(account.user_id, 17);",
+    "follow": "Что будет при появлении нового поля у клиента? Обычный struct по умолчанию игнорирует неизвестные поля. deny_unknown_fields позволяет сделать проверку строже.",
+    "source": "https://serde.rs/container-attrs.html"
+  },
+  {
+    "id": "rs-zero-copy",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "Глубже",
+    "q": "Когда Serde может вернуть структуру со ссылкой на строку из JSON?",
+    "a": "Deserialize<'de> связывает заимствования результата со входным буфером. При разборе из &str поле &str может указывать прямо в этот буфер, если представление не требует преобразования. С экранированным текстом декодеру может понадобиться собственная строка.",
+    "code": "#[derive(serde::Deserialize)]\nstruct Event<'a> { kind: &'a str }\nlet input = String::from(r#\"{\"kind\":\"created\"}\"#);\nlet ev: Event<'_> = serde_json::from_str(&input).unwrap();\nassert_eq!(ev.kind, \"created\");",
+    "follow": "Почему from_reader требует DeserializeOwned? Поток не даёт стабильного входного буфера, к которому результат мог бы безопасно привязать ссылки.",
+    "source": "https://serde.rs/lifetimes.html"
+  },
+  {
+    "id": "rs-axum",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "Практика",
+    "q": "Как в axum извлечь числовой идентификатор из URL?",
+    "a": "В маршруте axum 0.8 параметр записывается как {id}. Extractor Path<u64> разбирает значение до запуска обработчика. Для запуска к Router подключают TcpListener через axum::serve.",
+    "code": "use axum::{extract::Path, routing::get, Router};\nfn routes() -> Router {\n    Router::new().route(\"/users/{id}\", get(user))\n}\nasync fn user(Path(id): Path<u64>) -> String {\n    format!(\"user-{id}\")\n}",
+    "follow": "Можно ли извлечь JSON и путь в одном обработчике? Да. Extractor, потребляющий тело, указывают последним, поскольку поток тела читается однократно.",
+    "source": "https://docs.rs/axum/latest/axum/extract/index.html"
+  },
+  {
+    "id": "rs-axum-state",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "Практика",
+    "q": "Как передать пул соединений всем обработчикам axum?",
+    "a": "Пул можно сохранить в состоянии Router и получать через State. SQLx Pool уже является дешёво клонируемым дескриптором общего пула. Общий Mutex вокруг пула сериализовал бы независимые запросы.",
+    "code": "use axum::{extract::State, routing::get, Router};\nuse sqlx::PgPool;\nfn routes(pool: PgPool) -> Router {\n    Router::new()\n        .route(\"/pool-size\", get(|State(p): State<PgPool>| async move {\n            p.size().to_string()\n        }))\n        .with_state(pool)\n}",
+    "follow": "Как тестировать обработчик без открытия порта? Соберите Router с тестовым состоянием и вызовите tower::ServiceExt::oneshot с тестовым Request.",
+    "source": "https://docs.rs/axum/latest/axum/extract/struct.State.html"
+  },
+  {
+    "id": "rs-reqwest",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "Практика",
+    "q": "Как организовать HTTP-клиент для сервиса с большим числом запросов?",
+    "a": "Переиспользуйте reqwest::Client, чтобы соединения возвращались в пул. Настройте timeout, проверьте HTTP-статус и обработайте ошибку разбора тела отдельно, если это важно по контракту. Для больших ответов читайте поток с лимитом объёма.",
+    "code": "async fn status(client: &reqwest::Client, url: &str) -> reqwest::Result<String> {\n    client.get(url)\n        .timeout(std::time::Duration::from_secs(3))\n        .send().await?\n        .error_for_status()?\n        .text().await\n}",
+    "follow": "Можно ли повторить любой POST при таймауте? Сервер мог выполнить операцию до обрыва ответа. Нужен идемпотентный контракт, например ключ операции.",
+    "source": "https://docs.rs/reqwest/latest/reqwest/struct.Client.html"
+  },
+  {
+    "id": "rs-sqlx",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "Практика",
+    "q": "Как загрузить одну необязательную строку из PostgreSQL с SQLx?",
+    "a": "Параметр запроса передают через bind. fetch_optional возвращает Result<Option<T>, sqlx::Error> и позволяет отличить отсутствие записи от ошибки соединения. query_scalar удобен, когда нужен один столбец.",
+    "code": "async fn name(pool: &sqlx::PgPool, id: i64) -> sqlx::Result<Option<String>> {\n    sqlx::query_scalar(\"SELECT name FROM users WHERE id = $1\")\n        .bind(id)\n        .fetch_optional(pool)\n        .await\n}",
+    "follow": "Чем отличается query! от query? Макрос сверяет литерал запроса со схемой при сборке через доступ к БД или подготовленные офлайн-метаданные. Обычный query не требует подключения при сборке.",
+    "source": "https://docs.rs/sqlx/latest/sqlx/fn.query_scalar.html"
+  },
+  {
+    "id": "rs-transaction",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "Практика",
+    "q": "Что гарантирует передача одного Transaction всем SQL-запросам?",
+    "a": "Операции используют одно соединение и одну транзакцию. Успешный commit фиксирует изменения целиком. Ранняя ошибка ведёт к выходу без commit и откату при уничтожении активной транзакции. Изоляция и ограничения БД по-прежнему определяют допустимые конкурентные обновления.",
+    "code": "async fn log_event(pool: &sqlx::PgPool, body: &str) -> sqlx::Result<()> {\n    let mut tx = pool.begin().await?;\n    sqlx::query(\"INSERT INTO events(body) VALUES ($1)\")\n        .bind(body).execute(&mut *tx).await?;\n    tx.commit().await\n}",
+    "follow": "Почему нельзя вызвать второй запрос через &pool? Пул может выдать другое соединение. Тогда второй запрос выполнится вне этой транзакции.",
+    "source": "https://docs.rs/sqlx/latest/sqlx/struct.Transaction.html"
+  },
+  {
+    "id": "rs-tracing",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "Практика",
+    "q": "Как связать логи с запросом в многозадачном сервисе?",
+    "a": "tracing различает события и интервалы работы, называемые span. Структурированные поля помещают имя операции и идентификатор запроса в контекст. Для async fn атрибут instrument корректно привязывает span к опросу future.",
+    "code": "#[tracing::instrument(skip(secret))]\nasync fn verify(user_id: u64, secret: &str) -> bool {\n    tracing::info!(\"проверка начата\");\n    !secret.is_empty()\n}",
+    "follow": "Почему нельзя держать guard от span.enter() через await? Во время паузы на потоке может работать другая задача, и события ошибочно попадут в этот span.",
+    "source": "https://docs.rs/tracing/latest/tracing/attr.instrument.html"
+  },
+  {
+    "id": "rs-clap",
+    "topic": "HTTP, данные и библиотеки",
+    "level": "База",
+    "q": "Как получить проверенные аргументы командной строки через clap?",
+    "a": "С feature derive поля структуры задают контракт CLI. Parser::parse разбирает argv, генерирует справку и показывает ошибку пользователю. Тип u16 позволяет проверить формат и диапазон ещё на границе программы.",
+    "code": "use clap::Parser;\n#[derive(Parser)]\nstruct Args {\n    #[arg(long, default_value_t = 8080)]\n    port: u16,\n}\nassert_eq!(Args::try_parse_from([\"app\", \"--port\", \"80\"]).unwrap().port, 80);",
+    "follow": "Как тестировать разбор без завершения процесса? try_parse_from принимает тестовый массив аргументов и возвращает Result.",
+    "source": "https://docs.rs/clap/latest/clap/trait.Parser.html"
+  },
+  {
+    "id": "rs-edition",
+    "topic": "Cargo и качество",
+    "level": "База",
+    "q": "Чем edition отличается от версии rustc и MSRV?",
+    "a": "edition в Cargo.toml выбирает совместимый режим языка для конкретного crate. Разные crates с разными editions могут собираться вместе. rust-version указывает минимальный поддерживаемый компилятор. Точный инструмент для воспроизводимого CI фиксируют отдельно через rust-toolchain.toml.",
+    "code": "# Cargo.toml\n[package]\nname = \"catalog\"\nversion = \"0.1.0\"\nedition = \"2024\"\nrust-version = \"1.85\"",
+    "follow": "Как проверить заявленный MSRV? Выделите в CI сборку с минимальной версией компилятора и поддерживаемым набором features.",
+    "source": "https://doc.rust-lang.org/edition-guide/editions/index.html"
+  },
+  {
+    "id": "rs-lockfile",
+    "topic": "Cargo и качество",
+    "level": "База",
+    "q": "Для чего нужны Cargo.toml, Cargo.lock и --locked?",
+    "a": "Манифест задаёт допустимые версии прямых зависимостей. Lock-файл фиксирует выбранное разрешение всего графа. cargo build --locked требует, чтобы актуальный lock-файл уже существовал, и завершится ошибкой при необходимости его изменить.",
+    "code": "cargo build --locked\ncargo tree -d\ncargo update -p serde",
+    "follow": "Чем --frozen отличается от --locked? --frozen также включает офлайн-режим. Для такой сборки нужные исходники должны быть доступны локально.",
+    "source": "https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html"
+  },
+  {
+    "id": "rs-features",
+    "topic": "Cargo и качество",
+    "level": "Практика",
+    "q": "Почему выключение default-features не всегда выключает возможность зависимости?",
+    "a": "Features зависимостей в одном графе обычно объединяются. Другая зависимость может включить ту же возможность. Поэтому features проектируют добавочными и проверяют итог с cargo tree -e features.",
+    "code": "[dependencies]\nserde = { version = \"1\", features = [\"derive\"], optional = true }\n\n[features]\njson-model = [\"dep:serde\"]",
+    "follow": "Как сделать зависимость опциональной? В манифесте укажите optional = true и включайте её из нужной feature через dep:имя.",
+    "source": "https://doc.rust-lang.org/cargo/reference/features.html"
+  },
+  {
+    "id": "rs-workspace",
+    "topic": "Cargo и качество",
+    "level": "Практика",
+    "q": "Что даёт Cargo workspace проекту с API, библиотекой и CLI?",
+    "a": "Workspace собирает пакеты в общий проект, разделяет каталог сборки и корневой Cargo.lock. Общие свойства и версии можно объявить в workspace.package и workspace.dependencies и унаследовать в member-пакетах.",
+    "code": "[workspace]\nmembers = [\"api\", \"domain\", \"cli\"]\nresolver = \"3\"",
+    "follow": "Как проверить весь workspace и его цели в CI? cargo test --workspace проверяет тесты пакетов. cargo clippy --workspace --all-targets охватывает также их дополнительные цели.",
+    "source": "https://doc.rust-lang.org/cargo/reference/workspaces.html"
+  },
+  {
+    "id": "rs-tests",
+    "topic": "Cargo и качество",
+    "level": "База",
+    "q": "Где размещать модульные, интеграционные тесты и doctests?",
+    "a": "Модуль тестов рядом с реализацией видит приватные детали через super. Файл в tests/ компилируется как отдельный crate и использует публичный API библиотеки. Rustdoc компилирует и запускает обычные Rust-блоки в документации библиотеки.",
+    "code": "pub fn is_even(n: u32) -> bool { n % 2 == 0 }\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn zero_is_even() { assert!(is_even(0)); }\n}",
+    "follow": "Почему тест проходит один, но иногда падает в наборе? Тесты могут выполняться параллельно. Изолируйте временные каталоги, состояние БД и порты вместо зависимости от порядка.",
+    "source": "https://doc.rust-lang.org/book/ch11-03-test-organization.html"
+  },
+  {
+    "id": "rs-tokio-tests",
+    "topic": "Cargo и качество",
+    "level": "Практика",
+    "q": "Как проверить таймаут, не ожидая реальные секунды?",
+    "a": "В тестах Tokio можно запускать runtime с приостановленным временем. Это относится к таймерам Tokio. Когда других готовых задач больше нет, runtime может перейти к ближайшему дедлайну. Для start_paused нужен feature test-util и однопоточный runtime.",
+    "code": "#[tokio::test(start_paused = true)]\nasync fn never_ready_times_out() {\n    use std::time::Duration;\n    let result = tokio::time::timeout(\n        Duration::from_secs(30), std::future::pending::<()>(),\n    ).await;\n    assert!(result.is_err());\n}",
+    "follow": "Как принудительно подвинуть часы в многошаговом тесте? tokio::time::advance сдвигает тестовые часы. Затем дождитесь действия проверяемой задачи, чтобы исключить гонку с планировщиком.",
+    "source": "https://docs.rs/tokio/latest/tokio/attr.test.html"
+  },
+  {
+    "id": "rs-benches",
+    "topic": "Cargo и качество",
+    "level": "Практика",
+    "q": "Как проверить, что оптимизация парсера действительно помогает?",
+    "a": "Сравните одинаковые входы на release-подобной сборке. Criterion выполняет серию измерений и анализирует разброс. Вынесите подготовку данных за измеряемый участок, если хотите измерить только разбор. Учитывайте распределение размеров и долю ошибок на реальном трафике.",
+    "code": "",
+    "follow": "Почему важен black_box? Он затрудняет упрощение вычисления оптимизатором, если вход константен или результат нигде не используется. Это помощь измерению, а не гарантия точного профиля.",
+    "source": "https://bheisler.github.io/criterion.rs/book/getting_started.html"
+  },
+  {
+    "id": "rs-unsafe",
+    "topic": "Границы безопасности",
+    "level": "Глубже",
+    "q": "Как сформулировать контракт безопасной обёртки над unsafe?",
+    "a": "Безопасный вызов обёртки должен сохранять требования операций внутри для любого разрешённого входа. В комментарии SAFETY перечисляют конкретные основания, например границы, выравнивание, инициализацию и срок жизни. Блок unsafe сам по себе этих свойств не проверяет.",
+    "code": "",
+    "follow": "Что проверит Miri? Его интерпретатор выявляет ряд нарушений на пройденных путях тестов. Он не доказывает корректность для всех входов.",
+    "source": "https://doc.rust-lang.org/book/ch20-01-unsafe-rust.html"
+  },
+  {
+    "id": "rs-ffi",
+    "topic": "Границы безопасности",
+    "level": "Глубже",
+    "q": "Какие свойства важны для передачи структур через C ABI?",
+    "a": "extern \"C\" задаёт соглашение вызова, repr(C) задаёт раскладку структуры по правилам C на целевой платформе. Контракт отдельно определяет длины, допустимость null, владение буферами и способ освобождения. String и Vec имеют внутреннее представление, которому C API не должен слепо доверять.",
+    "code": "#[repr(C)]\npub struct Range {\n    pub start: u32,\n    pub end: u32,\n}",
+    "follow": "Может ли C освободить Rust-буфер обычным free? Только при явно согласованном аллокаторе и контракте. Часто библиотека экспортирует парную функцию освобождения.",
+    "source": "https://doc.rust-lang.org/nomicon/ffi.html"
+  },
+  {
+    "id": "rs-layout",
+    "topic": "Границы безопасности",
+    "level": "Глубже",
+    "q": "Можно ли считать, что Option<Box<T>> занимает вдвое больше Box<T>?",
+    "a": "Для Box<U> со стандартным аллокатором и Sized-типом U документация гарантирует оптимизацию нулевого указателя у Option. None кодируется недопустимым для Box представлением. Для произвольного enum нельзя переносить эту гарантию на его размер и раскладку.",
+    "code": "use std::mem::size_of;\nassert_eq!(size_of::<Option<Box<u32>>>(), size_of::<Box<u32>>());",
+    "follow": "Как проверить размер на конкретной платформе? Используйте size_of, но отделяйте наблюдение в одной сборке от гарантии ABI.",
+    "source": "https://doc.rust-lang.org/std/option/index.html#representation"
+  },
+  {
+    "id": "rs-patterns",
+    "topic": "Типы и обобщения",
+    "level": "Практика",
+    "q": "Как последовательно проверить структуру значения и условие без вложенных if?",
+    "a": "В Edition 2024 let chains позволяют связать разбор паттерна и дальнейшую проверку оператором &&. Привязка слева доступна последующим условиям и телу блока. Это удобно при чтении вложенных настроек.",
+    "code": "fn privileged_port(text: &str) -> Option<u16> {\n    if let Ok(port) = text.parse::<u16>() && (1..1024).contains(&port) {\n        return Some(port);\n    }\n    None\n}",
+    "follow": "А если отсутствие значения должно завершить функцию? let ... else позволяет явно задать ранний выход, после которого успешная привязка доступна в оставшейся части функции.",
+    "source": "https://doc.rust-lang.org/edition-guide/rust-2024/let-chains.html"
+  }
+]

@@ -1,0 +1,792 @@
+[
+  {
+    "id": "dn-platform",
+    "topic": "Платформа и память",
+    "level": "База",
+    "q": "Чем отличаются .NET Framework, .NET Core и современный .NET?",
+    "a": "Framework — исходная Windows-платформа для приложений, среди которых ASP.NET на System.Web и Web Forms. Из кроссплатформенной ветки .NET Core вырос .NET 5 и последующие версии. ASP.NET Core и EF Core сохранили Core в названии.",
+    "code": "",
+    "follow": "Достаточно ли поменять TargetFramework при миграции Web Forms? Потребуется также заменить неподдерживаемый веб-стек и проверить библиотеки и привязку к Windows.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/porting/"
+  },
+  {
+    "id": "dn-sdk",
+    "topic": "Платформа и память",
+    "level": "База",
+    "q": "Что устанавливать разработчику и что нужно серверу?",
+    "a": "SDK содержит CLI, компиляторы, MSBuild и среды исполнения. Для framework-dependent веб-приложения достаточно совместимого ASP.NET Core Runtime. На 27.11.2026 текущий SDK — 11.0.100, для net11.0 язык по умолчанию — C# 15.",
+    "code": "dotnet --list-sdks\ndotnet --list-runtimes",
+    "follow": "Почему версия SDK отличается от 11.0.0? У SDK свой номер с feature band, а 11.0.0 обозначает версию runtime.",
+    "source": "https://dotnet.microsoft.com/en-us/download/dotnet/11.0"
+  },
+  {
+    "id": "dn-jit",
+    "topic": "Платформа и память",
+    "level": "Практика",
+    "q": "Как C# превращается в машинные инструкции?",
+    "a": "При обычной сборке Roslyn создаёт сборку с IL и метаданными. Среда исполнения загружает типы, а JIT компилирует методы по мере необходимости. Tiered compilation может перекомпилировать горячие методы с более дорогими оптимизациями.",
+    "code": "",
+    "follow": "Почему первый запрос часто медленнее? Помимо JIT влияют создание контейнера, загрузка сборок и установление первых соединений.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/managed-execution-process"
+  },
+  {
+    "id": "dn-gc",
+    "topic": "Платформа и память",
+    "level": "База",
+    "q": "Что определяет, какой объект удалит GC?",
+    "a": "Сборщик обходит ссылки от корней, включая живые локальные ссылки, статику и GC handles. Недостижимая группа объектов может быть собрана целиком, даже если внутри есть цикл. Поколения позволяют чаще проверять молодые объекты.",
+    "code": "",
+    "follow": "Может ли управляемая память утекать? Да. Например, долгоживущий издатель событий удерживает подписчика через делегат.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/fundamentals"
+  },
+  {
+    "id": "dn-dispose",
+    "topic": "Платформа и память",
+    "level": "База",
+    "q": "Зачем using, если есть сборщик мусора?",
+    "a": "Dispose своевременно освобождает ресурс, например открытый файл, соединение или арендованный буфер. using гарантирует вызов Dispose при выходе из области, в том числе по исключению. await using вызывает DisposeAsync.",
+    "code": "await using var stream = File.OpenRead(\"orders.json\");\nvar firstByte = stream.ReadByte();",
+    "follow": "Освобождает ли Dispose память управляемого объекта? За её повторное использование отвечает GC. Реализация Dispose отвечает за принадлежащие объекту ресурсы.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/using"
+  },
+  {
+    "id": "dn-value",
+    "topic": "Платформа и память",
+    "level": "База",
+    "q": "Что именно копируется при присваивании struct и class?",
+    "a": "Присваивание значения структуры копирует её поля. Присваивание переменной класса копирует ссылку, и обе переменные указывают на один объект. Поле ссылочного типа внутри структуры по-прежнему содержит ссылку.",
+    "code": "var a = (Count: 1, Names: new List<string>());\nvar b = a;\nb.Count++;\nb.Names.Add(\"Ada\"); // a.Count == 1, a.Names.Count == 1",
+    "follow": "Всегда ли структура живёт на стеке? Структура может находиться прямо внутри объекта в куче, в массиве, в регистре или в коробке после boxing.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/value-types"
+  },
+  {
+    "id": "dn-boxing",
+    "topic": "Платформа и память",
+    "level": "Практика",
+    "q": "Когда происходит boxing и сколько стоит обратное приведение?",
+    "a": "При преобразовании значения int к object CLR создаёт объект, содержащий копию значения. При unboxing проверяется точный тип упакованного значения. Промежуточная коробка может добавить нагрузку на GC в горячем цикле.",
+    "code": "object item = 42;\nlong widened = (int)item;",
+    "follow": "Можно ли напрямую распаковать boxed int в long? Такое приведение бросит InvalidCastException. Сначала распакуйте int, затем выполните числовое преобразование.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/types/boxing-and-unboxing"
+  },
+  {
+    "id": "dn-span",
+    "topic": "Платформа и память",
+    "level": "Глубже",
+    "q": "Когда выбрать ReadOnlySpan<T>, а когда ReadOnlyMemory<T>?",
+    "a": "Span представляет участок памяти с ограниченным временем жизни. Срез строки через AsSpan помогает парсить без выделения подстроки. Memory можно хранить в обычном объекте и передавать между этапами асинхронной операции, пока владелец гарантирует сохранность буфера.",
+    "code": "ReadOnlySpan<char> line = \"id=123\".AsSpan();\nint id = int.Parse(line[3..]);",
+    "follow": "Можно ли использовать Span в async-методе? Современный C# допускает локальный Span в синхронном участке. Значение нельзя сохранить живым через await.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/memory-and-spans/memory-t-usage-guidelines"
+  },
+  {
+    "id": "dn-aot",
+    "topic": "Платформа и память",
+    "level": "Глубже",
+    "q": "Что даёт Native AOT и чем это ограничивает приложение?",
+    "a": "При публикации компилятор создаёт нативный исполняемый файл под конкретную платформу. Это уменьшает время старта и снимает потребность в JIT на сервере. Библиотеки, генерирующие IL во время выполнения или динамически находящие типы, требуют проверки совместимости.",
+    "code": "dotnet publish -c Release -r linux-x64 -p:PublishAot=true",
+    "follow": "Как проверить сериализацию DTO? Подключить source generator System.Text.Json, разобрать предупреждения анализаторов и протестировать именно опубликованный бинарник.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/"
+  },
+  {
+    "id": "dn-records",
+    "topic": "Язык C#",
+    "level": "База",
+    "q": "Как record меняет сравнение и копирование?",
+    "a": "record class генерирует сравнение по значениям членов и поддерживает with для недеструктивного изменения. Копия поверхностная. У вложенного массива сохраняются его собственные правила равенства.",
+    "code": "public record Ticket(int Id, string State);\n// В методе:\n// var closed = new Ticket(7, \"open\") with { State = \"closed\" };",
+    "follow": "Что произойдёт при изменении списка внутри копии? Оригинал увидит изменение, если обе версии содержат ссылку на один список.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record"
+  },
+  {
+    "id": "dn-null",
+    "topic": "Язык C#",
+    "level": "База",
+    "q": "Чем string? отличается от int? и что делает оператор !?",
+    "a": "int? — это Nullable<int> с признаком наличия значения. Для ссылочных типов аннотация string? помогает статическому анализу потока. Оператор ! подавляет предупреждение компилятора и сохраняет исходное значение во время выполнения.",
+    "code": "static string Normalize(string? name) => name?.Trim() ?? \"Гость\";",
+    "follow": "Как обработать отсутствующее значение на границе API? Проверить аргумент или явно выбрать значение по умолчанию до разыменования.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/nullable-references"
+  },
+  {
+    "id": "dn-pattern",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Как выразить несколько правил классификации без вложенных if?",
+    "a": "В switch expression ветви проверяются сверху вниз. Реляционные и логические шаблоны подходят для диапазонов. Финальная ветвь задаёт поведение для остальных значений.",
+    "code": "static string Bucket(int ms) => ms switch\n{\n    < 0 => throw new ArgumentOutOfRangeException(nameof(ms)),\n    <= 100 => \"fast\",\n    _ => \"slow\"\n};",
+    "follow": "Почему порядок важен? Более широкая проверка может перехватить значение. Компилятор также обнаруживает некоторые недостижимые ветви.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/patterns"
+  },
+  {
+    "id": "dn-collection15",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Как в C# 15 собрать множество с нужным сравнением строк?",
+    "a": "Collection expression получает тип из контекста. Первый элемент with(...) передаёт аргумент конструктору или фабрике. Spread .. добавляет элементы из другого источника. Здесь comparer определяет и хеширование, и равенство ключей.",
+    "code": "string[] names = [\"GET\", \"get\"];\nHashSet<string> verbs = [with(StringComparer.OrdinalIgnoreCase), .. names, \"POST\"];",
+    "follow": "Каков результат примера? Множество содержит два элемента. Сравнение OrdinalIgnoreCase объединяет разные варианты регистра ключа.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15"
+  },
+  {
+    "id": "dn-union15",
+    "topic": "Язык C#",
+    "level": "Глубже",
+    "q": "Как в C# 15 выразить два исхода поиска без пары nullable-полей?",
+    "a": "Union перечисляет допустимые типы вариантов. Функция может вернуть доменный результат, а вызывающий код разобрать его по типу через pattern matching. Добавление нового варианта требует пересмотреть обработку результатов.",
+    "code": "public record Found(int Id);\npublic record Missing(string Key);\npublic union Lookup(Found, Missing);",
+    "follow": "Когда сохранить исключения? Для неожиданных сбоев инфраструктуры. Отсутствие записи может быть обычной веткой доменной логики.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-15"
+  },
+  {
+    "id": "dn-extensions",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Как объявить extension-свойство в современном C#?",
+    "a": "Начиная с C# 14, блок extension в статическом классе задаёт получателя и позволяет объявлять вычисляемые свойства. Потребитель подключает пространство имён и обращается к свойству обычным способом.",
+    "code": "public static class DurationExtensions\n{\n    extension(TimeSpan elapsed)\n    {\n        public bool IsOverBudget => elapsed > TimeSpan.FromSeconds(2);\n    }\n}",
+    "follow": "Можно ли хранить там новое поле каждого экземпляра? Блок расширяет доступные операции. Состояние исходного объекта сохраняет его собственный тип.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/extension-methods"
+  },
+  {
+    "id": "dn-interface",
+    "topic": "Язык C#",
+    "level": "База",
+    "q": "Когда выбрать интерфейс, а когда абстрактный класс?",
+    "a": "Интерфейс определяет контракт, который могут реализовать типы из разных иерархий. Абстрактный класс удобен для общего состояния, конструкторов и защищённых реализаций. Класс может реализовать несколько интерфейсов и наследовать один базовый класс.",
+    "code": "",
+    "follow": "Как это проявляется в DI? Сервис принимает интерфейс через конструктор. Контейнер подставляет реализацию, а тест может передать собственную.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/types/interfaces"
+  },
+  {
+    "id": "dn-generic",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Что дают ограничения параметров типа?",
+    "a": "Ограничение задаёт возможности T, доступные компилятору внутри обобщённого метода. Оно проверяется при использовании типа. Например, generic math позволяет выразить сложение для разных числовых типов через статические члены интерфейса.",
+    "code": "using System.Numerics;\n\nstatic T Twice<T>(T number) where T : INumber<T> => number + number;",
+    "follow": "Зачем не использовать dynamic? Ошибка неподдерживаемой операции тогда обнаружится при исполнении. Ограничение делает контракт частью сигнатуры.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/generics/math"
+  },
+  {
+    "id": "dn-variance",
+    "topic": "Язык C#",
+    "level": "Глубже",
+    "q": "Почему IEnumerable<string> можно передать как IEnumerable<object>?",
+    "a": "У IEnumerable<out T> параметр ковариантен. Потребитель читает строки там, где допускается объект. Контравариантный Action<in T> работает в обратную сторону. Вариантность применяется к ссылочным типам.",
+    "code": "IEnumerable<string> names = [\"Ada\"];\nIEnumerable<object> items = names;",
+    "follow": "Почему такое преобразование запрещено для List<string>? Через ссылку List<object> кто-то смог бы записать объект другого типа в список строк.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/generics/covariance-and-contravariance"
+  },
+  {
+    "id": "dn-exception",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Как сохранить исходный стек при повторном выбросе исключения?",
+    "a": "Внутри catch используйте throw без аргумента. throw ex меняет точку, с которой стек видит повторный выброс. Добавляя контекст в новое исключение, передайте исходное как InnerException.",
+    "code": "try { return File.ReadAllText(path); }\ncatch (IOException ex)\n{\n    throw new IOException($\"Не удалось прочитать {path}\", ex);\n}",
+    "follow": "Где логировать? На границе, которая обрабатывает сбой, чтобы один отказ не размножался в логах каждого слоя.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/exceptions/best-practices-for-exceptions"
+  },
+  {
+    "id": "dn-listset",
+    "topic": "Коллекции и LINQ",
+    "level": "База",
+    "q": "Как выбрать List<T>, HashSet<T> или Dictionary<TKey,TValue>?",
+    "a": "List хранит упорядоченные элементы с доступом по индексу. HashSet хранит уникальные значения. Dictionary связывает ключ со значением. При хорошем распределении хеша поиск в двух последних коллекциях в среднем занимает O(1).",
+    "code": "var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);\nforeach (var word in new[] { \"Go\", \"go\" })\n    counts[word] = counts.GetValueOrDefault(word) + 1;",
+    "follow": "Можно ли менять поля ключа после вставки? Если поле участвует в GetHashCode или Equals, поиск может перестать находить запись.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/collections/selecting-a-collection-class"
+  },
+  {
+    "id": "dn-lazy",
+    "topic": "Коллекции и LINQ",
+    "level": "База",
+    "q": "Когда выполняется LINQ-запрос и что даст повторный foreach?",
+    "a": "Where и Select обычно создают ленивый конвейер. Перебор запускает его, повторный перебор может заново читать источник и выполнять предикат. ToArray материализует моментальный результат.",
+    "code": "List<int> sizes = [2, 8];\nvar large = sizes.Where(n => n > 5);\nsizes.Add(10);\nConsole.WriteLine(string.Join(\", \", large)); // 8, 10",
+    "follow": "Всегда ли ленивый оператор выдаёт первый элемент сразу? OrderBy должен прочитать и упорядочить источник перед выдачей отсортированного результата.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/linq/deferred-execution-lazy-evaluation"
+  },
+  {
+    "id": "dn-queryable",
+    "topic": "Коллекции и LINQ",
+    "level": "Практика",
+    "q": "Где выполняются фильтры IEnumerable и IQueryable?",
+    "a": "LINQ to Objects вызывает делегаты над элементами процесса. IQueryable строит дерево выражения, которое провайдер может перевести, например, в SQL. Материализация заканчивает построение запроса.",
+    "code": "",
+    "follow": "Что меняет AsEnumerable перед Where при чтении из EF? Следующие операторы выбираются из Enumerable. Условия могут начать выполняться на клиенте после передачи строк.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/linq/standard-query-operators/"
+  },
+  {
+    "id": "dn-single",
+    "topic": "Коллекции и LINQ",
+    "level": "База",
+    "q": "Чем SingleOrDefault отличается от FirstOrDefault?",
+    "a": "FirstOrDefault возвращает первый элемент или default при пустой выборке. SingleOrDefault дополнительно проверяет, что подходящий элемент единственный, и сообщает о дубликате исключением.",
+    "code": "",
+    "follow": "Гарантирует ли SingleOrDefault уникальность email при конкурентной записи? Инвариант обеспечивает уникальный индекс в базе. Проверка чтения только выявит уже существующую проблему.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.linq.enumerable.singleordefault"
+  },
+  {
+    "id": "dn-delegates",
+    "topic": "Коллекции и LINQ",
+    "level": "Практика",
+    "q": "Чем событие отличается от открытого свойства Action?",
+    "a": "Делегат хранит вызываемые методы. Событие позволяет внешнему коду подписаться и отписаться. Запуск делегата для обычного field-like event контролирует сам издатель.",
+    "code": "public class Feed\n{\n    public event Action<int>? Received;\n    public void Publish(int id) => Received?.Invoke(id);\n}",
+    "follow": "Почему подписку нужно снимать? Издатель может жить дольше подписчика. Его список обработчиков сохранит ссылку на подписчика.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/events/"
+  },
+  {
+    "id": "dn-await",
+    "topic": "Асинхронность и конкуренция",
+    "level": "База",
+    "q": "Создаёт ли await отдельный поток на каждый запрос?",
+    "a": "Async-метод выполняется синхронно до первого незавершённого await. Затем сохраняется состояние, и управление возвращается вызывающему коду. На время асинхронного сетевого ввода-вывода поток для ожидания обычно не нужен.",
+    "code": "static async Task<int> SizeAsync(HttpClient http, Uri uri, CancellationToken ct)\n{\n    var bytes = await http.GetByteArrayAsync(uri, ct);\n    return bytes.Length;\n}",
+    "follow": "Что если Task уже завершена? Метод может продолжить работу синхронно, без передачи управления планировщику.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/async-scenarios"
+  },
+  {
+    "id": "dn-taskrun",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Почему Task.Run вокруг синхронного I/O не ускоряет ASP.NET Core?",
+    "a": "Заблокированный вызов продолжает занимать поток пула. Дополнительная постановка в очередь увеличивает накладные расходы. Используйте асинхронный API драйвера или клиента по всей цепочке.",
+    "code": "",
+    "follow": "Когда Task.Run уместен? Для вычислений в UI-приложении, чтобы сохранить отзывчивость. На сервере отдельно оценивают бюджет CPU и степень параллелизма.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/best-practices"
+  },
+  {
+    "id": "dn-whenall",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Как запустить независимые операции одновременно и собрать результаты?",
+    "a": "Получите задачи для независимых запросов и передайте их в Task.WhenAll. Для Task<T> массив результатов соответствует порядку исходных задач. WhenAll завершается после завершения всех входных задач.",
+    "code": "static Task<string[]> FetchAsync(HttpClient http, Uri[] uris, CancellationToken ct)\n    => Task.WhenAll(uris.Select(uri => http.GetStringAsync(uri, ct)));",
+    "follow": "Что будет при нескольких сбоях? await обычно выбрасывает одно исключение. Полный набор доступен через Exception.InnerExceptions завершившейся faulted-задачи WhenAll.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.whenall"
+  },
+  {
+    "id": "dn-cancel",
+    "topic": "Асинхронность и конкуренция",
+    "level": "База",
+    "q": "Как правильно передать отмену от HTTP-запроса до базы?",
+    "a": "Minimal API привязывает CancellationToken к RequestAborted. Передавайте его в I/O, а в длинном CPU-цикле периодически вызывайте ThrowIfCancellationRequested. Отмена кооперативна и зависит от поддержки нижележащей операции.",
+    "code": "using var deadline = CancellationTokenSource.CreateLinkedTokenSource(requestAborted);\ndeadline.CancelAfter(TimeSpan.FromSeconds(2));\nawait http.GetStringAsync(uri, deadline.Token);",
+    "follow": "Нужен также дедлайн в две секунды? Свяжите входной токен с собственным CancellationTokenSource и настройте CancelAfter.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/threading/cancellation-in-managed-threads"
+  },
+  {
+    "id": "dn-valuetask",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Когда ValueTask<T> окупает сложность контракта?",
+    "a": "Он может содержать уже готовый результат без выделения отдельной задачи. Выигрыш характерен для часто синхронно завершающегося горячего пути. Увеличенный размер структуры и ограничения потребителя делают измерение обязательным.",
+    "code": "",
+    "follow": "Можно ли await-ить один ValueTask дважды? В общем случае потребитель ожидает его один раз. Для повторного ожидания один раз вызовите AsTask и сохраните Task.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.valuetask-1"
+  },
+  {
+    "id": "dn-locking",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Почему volatile не исправляет гонку в counter++?",
+    "a": "Инкремент состоит из чтения, сложения и записи. Операции двух потоков могут потерять одно обновление. Для независимого счётчика подходит Interlocked.Increment, для инварианта между несколькими полями нужен общий механизм синхронизации.",
+    "code": "public class Metrics\n{\n    private long requests;\n    public long Record() => Interlocked.Increment(ref requests);\n}",
+    "follow": "Как ограничить конкурентный доступ при await? SemaphoreSlim.WaitAsync допускает асинхронное ожидание. После успешного входа верните разрешение в finally.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.interlocked"
+  },
+  {
+    "id": "dn-channel",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Как защитить медленного потребителя от бесконечного роста очереди?",
+    "a": "Bounded Channel ограничивает число ожидающих элементов. В режиме Wait запись асинхронно ожидает свободную ячейку. Завершение writer даёт reader возможность дочитать остаток и выйти.",
+    "code": "using System.Threading.Channels;\n\nvar queue = Channel.CreateBounded<int>(64);\nawait queue.Writer.WriteAsync(42);\nqueue.Writer.Complete();\nawait foreach (int id in queue.Reader.ReadAllAsync()) Console.WriteLine(id);",
+    "follow": "Что задаёт ёмкость? Баланс допустимой задержки и памяти. Буфер сглаживает всплеск и лишь временно компенсирует постоянный дефицит пропускной способности.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/channels"
+  },
+  {
+    "id": "dn-stream",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Как отдавать результаты по мере готовности?",
+    "a": "IAsyncEnumerable<T> позволяет асинхронно запрашивать очередной элемент через await foreach. Это сокращает буферизацию для больших потоков, пока нижележащий источник тоже читает порциями.",
+    "code": "static async IAsyncEnumerable<string> Lines(StreamReader reader,\n    [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)\n{\n    while (await reader.ReadLineAsync(ct) is { } line)\n        yield return line;\n}",
+    "follow": "Как отменить чтение? Передайте токен источнику либо используйте WithCancellation. Пользовательский async-итератор может получить токен перебора через EnumeratorCancellation.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/generate-consume-asynchronous-stream"
+  },
+  {
+    "id": "dn-starve",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "CPU свободен, а задержки под нагрузкой растут. Что проверить в пуле потоков?",
+    "a": "Ищите блокирующие .Result, Wait(), мониторы и синхронное I/O. Когда занятые рабочие потоки ждут, продолжения копятся в очереди. Сопоставьте рост очереди, числа потоков и задержки, затем снимите стеки.",
+    "code": "",
+    "follow": "Исправит ли ConfigureAwait(false) блокирующий код? Он управляет захватом контекста продолжения. Заблокированный ожидающий поток остаётся занят.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/diagnostics/debug-threadpool-starvation"
+  },
+  {
+    "id": "dn-middleware",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "База",
+    "q": "Почему порядок middleware меняет результат запроса?",
+    "a": "Компонент может выполнить код до и после next, изменить ответ или завершить конвейер. Обработчик исключений ставят до компонентов, ошибки которых он должен поймать. Аутентификация устанавливает пользователя до проверки авторизации.",
+    "code": "app.Use(async (context, next) =>\n{\n    context.Response.Headers[\"X-Request-Id\"] = context.TraceIdentifier;\n    await next(context);\n});",
+    "follow": "Что происходит после отправки заголовков? Код выше по стеку ещё может выполняться, но изменить статус и уже отправленные заголовки поздно.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/middleware/"
+  },
+  {
+    "id": "dn-di",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "База",
+    "q": "Как выбрать transient, scoped или singleton?",
+    "a": "Transient создаётся при каждом разрешении. Scoped переиспользуется в пределах области, обычно запроса. Singleton живёт в корневом контейнере и может одновременно обслуживать несколько потоков.",
+    "code": "builder.Services.AddScoped<OrderService>();\nbuilder.Services.AddSingleton<TimeProvider>(TimeProvider.System);",
+    "follow": "Что будет, если внедрить scoped-сервис в singleton? Появится зависимость с захваченным временем жизни. Для отдельной операции создайте область через IServiceScopeFactory.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/service-lifetimes"
+  },
+  {
+    "id": "dn-binding",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "База",
+    "q": "Откуда Minimal API берёт параметры обработчика?",
+    "a": "Значение из шаблона маршрута может привязаться по имени, простые параметры также читаются из query. Зарегистрированные сервисы разрешаются из DI, а DTO для POST обычно десериализуется из JSON. Явные атрибуты устраняют неоднозначность.",
+    "code": "app.MapGet(\"/orders/{id:int}\", (int id, bool? details) =>\n    TypedResults.Ok(new { id, details = details ?? false }));",
+    "follow": "Что случится с /orders/abc в этом маршруте? Ограничение int исключает endpoint из выбора, поэтому при отсутствии других совпадений вернётся 404.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding"
+  },
+  {
+    "id": "dn-status",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Какие ответы вернуть при создании ресурса и ошибке проверки?",
+    "a": "При успешном POST удобно вернуть 201 с Location созданной сущности. Ошибки ввода удобно передавать единым форматом ValidationProblem. Контракт должен согласованно различать ошибки клиента, конфликт состояния и сбой сервера.",
+    "code": "app.MapPost(\"/labels\", (Label input) => TypedResults.Created($\"/labels/{input.Id}\", input));\n// Объявление DTO после top-level statements\npublic record Label(int Id, string Name);",
+    "follow": "Как вернуть именованный сценарий ошибки в тесте? TypedResults предоставляет конкретные типы результатов. Код обработчика можно проверять независимо от сетевого сервера.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/responses"
+  },
+  {
+    "id": "dn-auth",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "База",
+    "q": "Чем отличаются 401 и 403 и как выразить доступ через policy?",
+    "a": "Аутентификация устанавливает личность и проверяет учётные данные. Авторизация решает, может ли пользователь выполнить действие. В типичном bearer API challenge означает 401, а запрет уже аутентифицированному пользователю — 403.",
+    "code": "// При настроенной схеме аутентификации\nbuilder.Services.AddAuthorization(o => o.AddPolicy(\"Audit\", p => p.RequireRole(\"Auditor\")));\n// После builder.Build()\napp.MapGet(\"/audit\", () => \"ok\").RequireAuthorization(\"Audit\");",
+    "follow": "Достаточно ли проверить роль на endpoint для доступа к чужому заказу? Нужна также проверка владельца или иной ресурсной политики.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/security/authorization/policies"
+  },
+  {
+    "id": "dn-options",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Как обнаружить ошибочную конфигурацию до первого запроса?",
+    "a": "Привяжите секцию к типизированным options, зарегистрируйте валидатор и ValidateOnStart. Иначе ошибка часто всплывает лишь при первом создании options. Источники конфигурации с более высоким приоритетом могут переопределять значения.",
+    "code": "builder.Services.AddOptions<QueueOptions>()\n    .BindConfiguration(\"Queue\")\n    .Validate(o => o.Capacity > 0, \"Capacity должна быть положительной\")\n    .ValidateOnStart();\n// Тип в отдельном файле\npublic sealed class QueueOptions { public int Capacity { get; set; } }",
+    "follow": "Как читать изменяемые настройки в singleton? IOptionsMonitor<T> предоставляет CurrentValue и уведомления, если провайдер конфигурации поддерживает перезагрузку.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/options"
+  },
+  {
+    "id": "dn-httpclient",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Почему создание HttpClient с новым handler на каждый вызов опасно?",
+    "a": "Соединения переиспользуются через пул обработчика. Частое уничтожение отдельных пулов повышает расходы на соединения и давление на доступные порты. Используйте клиентов фабрики с пулом handler либо долгоживущий клиент с PooledConnectionLifetime.",
+    "code": "builder.Services.AddHttpClient(\"catalog\", c =>\n{\n    c.BaseAddress = new Uri(\"https://catalog.example/\");\n    c.Timeout = TimeSpan.FromSeconds(3);\n});",
+    "follow": "Зачем ограничивать время жизни соединения? Клиент сможет периодически открывать новые соединения и учитывать изменения DNS.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory"
+  },
+  {
+    "id": "dn-background",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Как фоновой службе выполнить работу с scoped DbContext?",
+    "a": "BackgroundService зарегистрирован как singleton. На каждую единицу работы создайте область и разрешите из неё scoped-зависимости. Завершите все операции до освобождения области и передавайте stoppingToken вниз.",
+    "code": "// В ExecuteAsync фонового сервиса с полем scopes типа IServiceScopeFactory\nawait using var scope = scopes.CreateAsyncScope();\nvar worker = scope.ServiceProvider.GetRequiredService<OrderWorker>();\nawait worker.ProcessAsync(stoppingToken);",
+    "follow": "Можно ли передать в очередь HttpContext запроса? Контекст принадлежит активному запросу. Скопируйте нужные значения или идентификатор задания.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/scoped-service"
+  },
+  {
+    "id": "dn-cache",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Глубже",
+    "q": "Что меняется при переходе с IMemoryCache на несколько реплик?",
+    "a": "Каждый процесс хранит свои значения и собственную политику вытеснения. Запросы к разным репликам могут видеть разный кэш. Распределённый кэш разделяет данные, но добавляет сеть, сериализацию и отдельный режим отказа.",
+    "code": "",
+    "follow": "Как подбирать TTL? Исходя из допустимой устарелости и стоимости промаха. Для горячего ключа учитывают массовое одновременное перестроение.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/performance/caching/distributed"
+  },
+  {
+    "id": "dn-logs",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Чем структурированное логирование полезнее интерполяции строк?",
+    "a": "Шаблон сообщения сохраняет имена полей отдельно от текста. Хранилище может группировать события по шаблону и искать по OrderId. Идентификатор трассы связывает работу нескольких сервисов в рамках запроса.",
+    "code": "logger.LogInformation(\"Заказ {OrderId} принят за {ElapsedMs} мс\", orderId, elapsedMs);",
+    "follow": "Где измерять задержку запросов? Гистограмма метрики помогает видеть распределение, трасса детализирует путь отдельного запроса, а лог описывает конкретное событие.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/extensions/logging"
+  },
+  {
+    "id": "dn-retry",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Глубже",
+    "q": "Когда повтор HTTP-запроса может создать дубликат операции?",
+    "a": "Если сервер успел сохранить изменения, а ответ потерялся, повтор POST может записать их ещё раз. Введите ключ идемпотентности и атомарно связывайте его с результатом операции. У повторов должны быть лимит, пауза и общий бюджет времени.",
+    "code": "",
+    "follow": "Когда полезен circuit breaker? При устойчивом отказе зависимости он временно прекращает новые попытки, а затем ограниченно проверяет восстановление.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience"
+  },
+  {
+    "id": "dn-context",
+    "topic": "EF Core и SQL",
+    "level": "База",
+    "q": "Что хранит DbContext и почему у него короткое время жизни?",
+    "a": "Контекст объединяет работу с моделью и отслеживание изменений в рамках одной единицы работы. Долгоживущий контекст накапливает сущности и может возвращать уже отслеживаемые экземпляры. Обычно область ограничивают запросом или задачей.",
+    "code": "",
+    "follow": "Можно ли запустить два запроса с Task.WhenAll на одном контексте? Одновременные операции на одном DbContext не поддерживаются. Выполняйте их последовательно или используйте отдельные контексты.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/"
+  },
+  {
+    "id": "dn-tracking",
+    "topic": "EF Core и SQL",
+    "level": "База",
+    "q": "Когда использовать AsNoTracking и проекцию в DTO?",
+    "a": "Для чтения без последующего изменения tracking часто избыточен. Проекция только необходимых полей также уменьшает объём данных из СУБД. Если результат состоит только из скаляров или DTO без сущностей, отслеживать в нём нечего.",
+    "code": "var page = await db.Orders.OrderBy(o => o.Id)\n    .Select(o => new { o.Id, o.Total })\n    .Take(20).ToListAsync(ct);",
+    "follow": "Что делает AsNoTrackingWithIdentityResolution? Во время материализации сохраняет идентичность повторяющихся сущностей, не добавляя их в основной change tracker контекста.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/querying/tracking"
+  },
+  {
+    "id": "dn-nplusone",
+    "topic": "EF Core и SQL",
+    "level": "Практика",
+    "q": "Откуда появляется N+1 и как доказать, что исправление сработало?",
+    "a": "После одного запроса родителей доступ к лениво загружаемой навигации у каждого родителя порождает отдельный запрос. Для нужных полей используйте проекцию, а для графа сущностей — явную стратегию загрузки. Проверьте фактическое число команд в логах.",
+    "code": "var rows = await db.Orders.Select(o => new\n{\n    o.Id, Items = o.Lines.Count()\n}).ToListAsync(ct);",
+    "follow": "Всегда ли Include нескольких коллекций эффективен? Соседние коллекции в JOIN могут перемножить число строк. AsSplitQuery разбивает чтение на запросы, увеличивая число обращений к БД.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying"
+  },
+  {
+    "id": "dn-paging",
+    "topic": "EF Core и SQL",
+    "level": "Практика",
+    "q": "Как сделать пагинацию, когда OFFSET на дальней странице дорог?",
+    "a": "При последовательном переходе используйте keyset pagination. Запомните последнее значение уникального порядка и запросите следующий диапазон по индексу. Для порядка по дате добавьте уникальный ключ для разрешения совпадений.",
+    "code": "var next = await db.Orders.Where(o => o.Id > lastId)\n    .OrderBy(o => o.Id).Take(25).ToListAsync(ct);",
+    "follow": "Можно ли так сразу открыть страницу 500? Для произвольного номера потребуется иная стратегия или сохранённые точки перехода.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/querying/pagination"
+  },
+  {
+    "id": "dn-concurrency",
+    "topic": "EF Core и SQL",
+    "level": "Глубже",
+    "q": "Как EF Core обнаруживает потерянное обновление?",
+    "a": "Настройте concurrency token. EF включает его исходное значение в условие UPDATE или DELETE. Если ожидаемая строка уже изменилась и команда обновила ноль строк, SaveChanges выбросит DbUpdateConcurrencyException.",
+    "code": "// В OnModelCreating, провайдер SQL Server, Version имеет тип byte[]\nmodelBuilder.Entity<Order>().Property(o => o.Version).IsRowVersion();",
+    "follow": "Как поступить после конфликта? Загрузить текущее состояние и применить выбранное правило объединения, либо сообщить о конфликте клиенту. Слепой повтор стирает смысл проверки.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/saving/concurrency"
+  },
+  {
+    "id": "dn-txn",
+    "topic": "EF Core и SQL",
+    "level": "Практика",
+    "q": "Что гарантирует один SaveChanges и когда нужна явная транзакция?",
+    "a": "Реляционный провайдер с поддержкой транзакций по умолчанию применяет изменения одного SaveChanges атомарно. Для нескольких вызовов или согласованной группы команд задайте границу транзакции явно и фиксируйте её после работы.",
+    "code": "await using var tx = await db.Database.BeginTransactionAsync(ct);\ndb.Orders.Add(order);\nawait db.SaveChangesAsync(ct);\ndb.Outbox.Add(message);\nawait db.SaveChangesAsync(ct);\nawait tx.CommitAsync(ct);",
+    "follow": "Попадёт ли публикация сообщения брокеру в эту локальную транзакцию? Обычно нет. Outbox сохраняет данные операции и запись для отправки в одной БД, а отдельный процесс доставляет сообщение с учётом повторов.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/saving/transactions"
+  },
+  {
+    "id": "dn-bulk",
+    "topic": "EF Core и SQL",
+    "level": "Практика",
+    "q": "Как обновить тысячу строк без загрузки каждой сущности?",
+    "a": "ExecuteUpdateAsync строит серверный UPDATE и выполняет его сразу. Провайдер должен поддерживать перевод выражения. Команда возвращает число затронутых строк и обходит change tracker.",
+    "code": "int count = await db.Orders.Where(o => o.Status == \"draft\")\n    .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, \"expired\"), ct);",
+    "follow": "Обновятся ли загруженные ранее экземпляры в памяти? Они сохранят старые значения. Используйте короткую область контекста или явное обновление данных.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete"
+  },
+  {
+    "id": "dn-migration",
+    "topic": "EF Core и SQL",
+    "level": "Практика",
+    "q": "Как провести миграцию схемы при одновременной работе старой и новой версии API?",
+    "a": "Планируйте совместимые этапы. Сначала добавьте новую структуру, выкатите код с поддержкой перехода и перенесите данные. Удаление старых столбцов выполняйте после вывода старого кода из эксплуатации. SQL миграции просматривайте до запуска.",
+    "code": "dotnet ef migrations add AddOrderState\ndotnet ef migrations script --idempotent -o migrate.sql",
+    "follow": "Зачем idempotent-скрипт миграций? Провайдер может сгенерировать проверки истории миграций для применения только недостающих шагов.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying"
+  },
+  {
+    "id": "dn-indexes",
+    "topic": "EF Core и SQL",
+    "level": "Глубже",
+    "q": "Почему запрос по индексированному столбцу всё ещё медленный?",
+    "a": "Оцените реальный план, число прочитанных строк, сортировки и выбранный индекс. Преобразование столбца в предикате, низкая избирательность или неподходящий порядок составного индекса могут сделать сканирование выгоднее.",
+    "code": "var query = db.Orders.Where(o => o.CustomerId == customerId)\n    .OrderBy(o => o.CreatedAt).Take(25);\nConsole.WriteLine(query.ToQueryString());",
+    "follow": "Как проверить перевод LINQ? ToQueryString покажет представление SQL. Параметры, измерения и план проверяют на реальной СУБД и близких к рабочим данных.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying"
+  },
+  {
+    "id": "dn-xunit",
+    "topic": "Тесты и эксплуатация",
+    "level": "База",
+    "q": "Как сделать модульный тест воспроизводимым и покрыть границы?",
+    "a": "Выделите чистую вычислительную часть и передайте меняющиеся зависимости снаружи. В xUnit тест Theory повторяет сценарий для каждой строки данных. Подберите примеры на границах ветвления и рядом с ними.",
+    "code": "using Xunit;\n\npublic class ShippingTests\n{\n    static int Fee(int total) => total >= 100 ? 0 : 5;\n\n    [Theory]\n    [InlineData(99, 5)]\n    [InlineData(100, 0)]\n    public void FreeShippingThreshold(int total, int expected)\n        => Assert.Equal(expected, Fee(total));\n}",
+    "follow": "Как тестировать логику со временем? Внедрите TimeProvider и подставьте управляемое время вместо ожидания реальной задержки.",
+    "source": "https://xunit.net/docs/getting-started/v3/getting-started"
+  },
+  {
+    "id": "dn-integration",
+    "topic": "Тесты и эксплуатация",
+    "level": "Практика",
+    "q": "Что проверяет WebApplicationFactory сверх вызова метода контроллера?",
+    "a": "Тестовый host поднимает приложение с его DI, маршрутизацией, middleware, model binding и сериализацией. Клиент посылает HTTP-запрос через тестовый сервер. Внешние зависимости можно заменить при построении host.",
+    "code": "// В async-тесте xUnit для приложения с GET /health\nawait using var api = new WebApplicationFactory<Program>();\nusing var client = api.CreateClient();\nusing var response = await client.GetAsync(\"/health\");\nAssert.Equal(HttpStatusCode.OK, response.StatusCode);",
+    "follow": "Как открыть Program приложения на top-level statements тесту? В проекте API объявить public partial class Program { }. Тестовый проект ссылается на API и пакет Microsoft.AspNetCore.Mvc.Testing.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests"
+  },
+  {
+    "id": "dn-dbtests",
+    "topic": "Тесты и эксплуатация",
+    "level": "Практика",
+    "q": "Почему InMemory-провайдер EF не доказывает корректность SQL-запроса?",
+    "a": "Он выполняет запросы в памяти и имеет другие правила ограничений, транзакций и сравнений. Перевод LINQ в SQL специфичен для провайдера. Для критичных запросов интеграционный тест должен работать с тем же движком, что и production.",
+    "code": "",
+    "follow": "Достаточно ли SQLite вместо PostgreSQL? SQLite годится для отдельных быстрых тестов. Диалект SQL, типы, сравнения и отдельные функции требуют проверки на PostgreSQL.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy"
+  },
+  {
+    "id": "dn-publish",
+    "topic": "Тесты и эксплуатация",
+    "level": "База",
+    "q": "Как отличаются framework-dependent и self-contained публикации?",
+    "a": "В первом случае приложение использует установленную на хосте среду исполнения. Во втором runtime поставляется вместе с приложением для выбранной платформы, что увеличивает артефакт и переносит обновление runtime в цикл публикации.",
+    "code": "dotnet publish -c Release -r linux-x64 --self-contained true",
+    "follow": "Означает ли self-contained один файл? Упаковка в single file задаётся отдельно. Так же отдельно настраиваются trimming и Native AOT.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/core/deploying/"
+  },
+  {
+    "id": "dn-health",
+    "topic": "Тесты и эксплуатация",
+    "level": "Практика",
+    "q": "Чем различаются liveness и readiness работающего сервиса?",
+    "a": "Liveness отвечает, способен ли процесс продолжать работу. Readiness определяет, можно ли направлять сюда новый трафик. Критическая недоступная БД может снять readiness с реплики, которая всё ещё способна восстановиться.",
+    "code": "builder.Services.AddHealthChecks();\n// После builder.Build(). Пустой набор проверок годится для liveness.\napp.MapHealthChecks(\"/live\");",
+    "follow": "Почему опасно включать каждую внешнюю зависимость в liveness? Общий сбой зависимости спровоцирует массовые рестарты здоровых процессов.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks"
+  },
+  {
+    "id": "dn-nuget",
+    "topic": "Тесты и эксплуатация",
+    "level": "Практика",
+    "q": "Как зафиксировать воспроизводимое восстановление NuGet-зависимостей?",
+    "a": "У приложения с PackageReference lock-файл сохраняет разрешённый граф, включая транзитивные зависимости. Сохраните его в Git и включите locked mode в CI, чтобы расхождение требовало осознанного обновления.",
+    "code": "dotnet restore --use-lock-file\n# После записи packages.lock.json в Git, в CI:\ndotnet restore --locked-mode",
+    "follow": "Что фиксирует global.json? Выбор SDK и правила roll-forward. Это отдельный слой воспроизводимости поверх фиксации пакетов.",
+    "source": "https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files"
+  },
+  {
+    "id": "dn-dispatch",
+    "topic": "Язык C#",
+    "level": "База",
+    "q": "Чем override отличается от new при вызове через базовую ссылку?",
+    "a": "override переопределяет виртуальный слот базового класса. Для virtual-вызова реализацию выбирают по фактическому типу объекта. new объявляет член, скрывающий одноимённый базовый член, и выбор зависит от статического типа выражения.",
+    "code": "class Base { public virtual string Title() => \"base\"; }\nclass Child : Base { public override string Title() => \"child\"; }",
+    "follow": "Что выведет вызов ((Base)new Child()).Title()? В примере вернётся child. Если заменить override на new, этот же вызов вернёт base.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/versioning-with-the-override-and-new-keywords"
+  },
+  {
+    "id": "dn-refout",
+    "topic": "Язык C#",
+    "level": "База",
+    "q": "Как ref, out и in меняют передачу аргумента?",
+    "a": "Обычный параметр получает копию значения, включая копию ссылки для класса. ref разрешает методу изменить переменную вызывающего кода. out обязан получить значение перед нормальным выходом. in предоставляет ссылку только для чтения.",
+    "code": "if (int.TryParse(\"42\", out var id))\n    Console.WriteLine(id);",
+    "follow": "Почему List<T> меняется без ref? Копия ссылки указывает на тот же список. ref понадобится для замены самой переменной вызывающего кода.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/method-parameters"
+  },
+  {
+    "id": "dn-field",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Как добавить проверку в setter, сохранив автоматически сгенерированное поле?",
+    "a": "C# 14 добавил контекстное слово field в теле аксессора. Оно обращается к скрытому полю свойства. Так можно валидировать присваиваемые значения и оставить автоматический getter.",
+    "code": "public sealed class Batch\n{\n    public int Size\n    {\n        get;\n        set => field = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));\n    }\n}",
+    "follow": "Чем init отличается от set? init разрешает присваивание лишь в контексте инициализации экземпляра. Для ссылочного значения это само по себе не делает вложенный объект неизменяемым.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/field"
+  },
+  {
+    "id": "dn-closure",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Что захватывает лямбда в цикле for?",
+    "a": "Замыкание захватывает переменную. Если три делегата читают один счётчик for после выхода из цикла, каждый увидит его итоговое значение. Создайте локальную копию внутри тела, чтобы у каждой итерации была своя переменная.",
+    "code": "List<Func<int>> readers = [];\nfor (int i = 0; i < 3; i++)\n{\n    int snapshot = i;\n    readers.Add(() => snapshot);\n}\nConsole.WriteLine(readers[1]()); // 1",
+    "follow": "Можно ли запретить случайный захват? Модификатор static у лямбды запрещает обращение к локальным переменным внешней области.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/lambda-expressions"
+  },
+  {
+    "id": "dn-asyncvoid",
+    "topic": "Асинхронность и конкуренция",
+    "level": "База",
+    "q": "Почему async void почти всегда затрудняет обработку ошибок?",
+    "a": "Вызывающий код не получает Task и не может дождаться завершения или наблюдать исключение через await. Для операций без результата используйте async Task. async void остаётся типичным только у обработчиков событий с заданной сигнатурой.",
+    "code": "",
+    "follow": "Перехватит ли внешний try/catch ошибку после await внутри async void? Обычный вызывающий код к этому моменту уже вернул управление. Обрабатывайте ошибки внутри обработчика.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/async-return-types"
+  },
+  {
+    "id": "dn-parallel",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Как ограничить одновременные запросы к внешнему API?",
+    "a": "Parallel.ForEachAsync сочетает асинхронное тело с MaxDegreeOfParallelism. Лимит подбирают по бюджету соединений и возможностям зависимости. Одновременно созданные тысячи Task могут успеть занять ресурсы ещё до ожидания WhenAll.",
+    "code": "var options = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct };\nawait Parallel.ForEachAsync(uris, options, async (uri, token) =>\n{\n    using var response = await http.GetAsync(uri, token);\n    response.EnsureSuccessStatusCode();\n});",
+    "follow": "Ограничит ли число воркеров частоту до ста запросов в минуту? Количество одновременных операций и частота запусков — разные ограничения. Для квоты во времени нужен rate limiter.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.parallel.foreachasync"
+  },
+  {
+    "id": "dn-jwt",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Какие проверки должен выполнить API при получении JWT access token?",
+    "a": "Bearer handler проверяет подпись доверенным ключом и параметры токена, включая issuer, audience и срок действия. Затем authorization policy проверяет требуемое право. Значения для проверки приходят из доверенной конфигурации API.",
+    "code": "",
+    "follow": "Можно ли хранить секрет в обычном подписанном JWT? Payload в таком токене читается получателем. Подпись защищает целостность, конфиденциальность требует отдельной защиты.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication"
+  },
+  {
+    "id": "dn-controllers",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Что выбрать для общей проверки запросов: middleware, фильтр MVC или endpoint filter?",
+    "a": "Middleware окружает конвейер запросов и удобен для общей обработки ошибок и корреляции. Фильтр MVC имеет контекст выполнения контроллера. Endpoint filter Minimal API может проверять аргументы обработчика и менять результат выбранной группы endpoints.",
+    "code": "",
+    "follow": "Где разместить проверку доменного инварианта? В доменном коде, чтобы она действовала и для фонового задания или команды, которая не проходит через HTTP-фильтры.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/min-api-filters"
+  },
+  {
+    "id": "dn-json",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Как избежать ручной конкатенации JSON и согласовать имена полей?",
+    "a": "System.Text.Json сериализует DTO и поддерживает общую политику именования. Отдельные поля можно настроить атрибутом JsonPropertyName. Для большого горячего пути или Native AOT используйте контекст source generation.",
+    "code": "using System.Text.Json;\n\nvar options = new JsonSerializerOptions(JsonSerializerDefaults.Web);\nstring json = JsonSerializer.Serialize(new { OrderId = 9 }, options);\nConsole.WriteLine(json); // {\"orderId\":9}",
+    "follow": "Почему публичный DTO лучше отделить от модели EF? Явный контракт ограничивает раскрываемые поля и помогает менять схему хранения независимо от версии API.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/customize-properties"
+  },
+  {
+    "id": "dn-states",
+    "topic": "EF Core и SQL",
+    "level": "Практика",
+    "q": "Как применить PATCH, чтобы пропущенные клиентом поля сохранились?",
+    "a": "Загрузите отслеживаемую сущность, перенесите разрешённые и явно переданные значения и вызовите SaveChanges. Update на собранной из DTO сущности может отметить многие свойства как изменённые и затереть данные значениями по умолчанию.",
+    "code": "",
+    "follow": "Что делать, если лишний SELECT дорог? Можно прикрепить сущность по ключу и отметить конкретные свойства IsModified. Для защиты от перезаписи добавьте исходный concurrency token.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/change-tracking/explicit-tracking"
+  },
+  {
+    "id": "dn-scopedquery",
+    "topic": "EF Core и SQL",
+    "level": "Практика",
+    "q": "В чём разница между FindAsync и SingleOrDefaultAsync в EF Core?",
+    "a": "FindAsync ищет по первичному ключу и сначала проверяет уже отслеживаемые сущности. SingleOrDefaultAsync выполняет запрос с произвольным предикатом и проверяет единственность результата. Выбор зависит от требуемого критерия и семантики чтения.",
+    "code": "",
+    "follow": "Как получить текущее состояние строки при уже загруженной сущности? Явно перезагрузите её через Entry(entity).ReloadAsync или прочитайте независимую no-tracking проекцию.",
+    "source": "https://learn.microsoft.com/en-us/ef/core/change-tracking/entity-entries"
+  },
+  {
+    "id": "dn-overload",
+    "topic": "Язык C#",
+    "level": "База",
+    "q": "На каком этапе выбираются перегрузка и переопределение метода?",
+    "a": "Для обычного типизированного вызова компилятор выбирает перегрузку по набору кандидатов, статическим типам аргументов и доступным преобразованиям. Если выбранный член виртуальный, конкретная реализация определяется при выполнении по типу получателя.",
+    "code": "class Labels\n{\n    public static string Name(object value) => \"object\";\n    public static string Name(string value) => \"string\";\n}\n// object value = \"text\"; Labels.Name(value) вернёт \"object\".",
+    "follow": "Можно ли перегрузить метод только типом результата? В C# для обычных методов этого недостаточно. Нужны различные допустимые сигнатуры параметров.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/methods"
+  },
+  {
+    "id": "dn-equals",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Какие гарантии нужны от Equals и GetHashCode для ключа?",
+    "a": "Если Equals считает два объекта равными, их хеш-коды должны совпадать. Неравные объекты могут иметь одинаковый хеш: коллекция проверит Equals внутри нужной группы. Значения полей сравнения должны быть стабильны, пока ключ лежит в хеш-таблице.",
+    "code": "public readonly record struct OrderKey(int StoreId, long Number);\n// Сгенерированное равенство учитывает оба компонента ключа.",
+    "follow": "Почему нельзя хранить GetHashCode как внешний идентификатор? Возможны коллизии, а алгоритм и значения между запусками могут различаться.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.object.gethashcode"
+  },
+  {
+    "id": "dn-reflection",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Кто исполняет правила, заданные атрибутом?",
+    "a": "Атрибут сохраняет метаданные в сборке. Правило вступает в действие, когда его читает компилятор, библиотека или ваш код. Reflection позволяет находить атрибуты и члены типов во время выполнения.",
+    "code": "bool legacy = typeof(OldFormatter).IsDefined(typeof(ObsoleteAttribute), inherit: false);\nConsole.WriteLine(legacy);\n\n[Obsolete(\"Use NewFormatter\")]\nclass OldFormatter { }",
+    "follow": "Как проверить наличие тега без ручного создания экземпляра атрибута? Для вопроса о наличии достаточно IsDefined. При trimming и Native AOT убедитесь, что нужные метаданные сохранены.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/reflection-and-attributes/"
+  },
+  {
+    "id": "dn-solid",
+    "topic": "Язык C#",
+    "level": "Практика",
+    "q": "Как применить SOLID к сервису оплаты, который считает комиссию, пишет SQL и отправляет письмо?",
+    "a": "Разделите расчёт, хранение и уведомление по причинам изменения (SRP). Определите узкие контракты по нуждам клиента (ISP). Политика оплаты зависит от этих контрактов (DIP). Новый тариф реализует общий контракт без правки расчётного сервиса (OCP), при этом сохраняет его обещания о допустимых входах и результатах (LSP).",
+    "code": "public interface IFeePolicy { decimal Fee(decimal amount); }\npublic sealed class Checkout(IFeePolicy policy)\n{\n    public decimal Total(decimal amount) => amount + policy.Fee(amount);\n}",
+    "follow": "Нужно ли создавать интерфейс для каждого DTO? Контракт полезен там, где есть поведение, граница ответственности или сменяемая реализация. Инъекция конкретного неизменяемого значения тоже допустима.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/architectural-principles"
+  },
+  {
+    "id": "dn-configureawait",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Глубже",
+    "q": "Что на самом деле разрешает ConfigureAwait(false)?",
+    "a": "Для данного ожидания продолжению не требуется возвращаться в захваченный SynchronizationContext или пользовательский TaskScheduler. В обычном ASP.NET Core собственного контекста запроса нет, поэтому при стандартном планировщике эффект обычно незаметен. Библиотека же может вызываться из UI с контекстом.",
+    "code": "static async Task<int> ReadOneAsync(Stream source, byte[] buffer, CancellationToken ct)\n    => await source.ReadAsync(buffer.AsMemory(0, 1), ct).ConfigureAwait(false);",
+    "follow": "Гарантируется ли смена потока? Завершённая задача может продолжиться синхронно. Поток ExecutionContext с AsyncLocal — отдельный механизм.",
+    "source": "https://devblogs.microsoft.com/dotnet/configureawait-faq/"
+  },
+  {
+    "id": "dn-semaphore",
+    "topic": "Асинхронность и конкуренция",
+    "level": "Практика",
+    "q": "Как синхронизировать async-критическую секцию без блокировки рабочего потока?",
+    "a": "Обычный lock привязывает выход к потоку и запрещает await в теле секции. SemaphoreSlim(1, 1) предоставляет одно разрешение. WaitAsync ожидает асинхронно, Release должен вызываться ровно один раз после успешного входа. Все конкуренты должны разделять один семафор.",
+    "code": "// gate — общее поле new SemaphoreSlim(1, 1)\nawait gate.WaitAsync(ct);\ntry { await FlushAsync(ct); }\nfinally { gate.Release(); }",
+    "follow": "Если WaitAsync отменили до получения разрешения, нужен ли Release? Нет. Разместите WaitAsync перед try, тогда finally выполнится только после успешного ожидания.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/api/system.threading.semaphoreslim.waitasync"
+  },
+  {
+    "id": "dn-loh",
+    "topic": "Платформа и память",
+    "level": "Глубже",
+    "q": "Сервис часто создаёт временные массивы по 128 КБ. Что измерить?",
+    "a": "Для типичных настроек CLR такие массивы попадают в large object heap, который собирается с поколением 2. Измерьте скорость выделения памяти, длительность пауз GC, Gen 2 collections и размер живых данных под сопоставимой нагрузкой. Аренда буферов помогает, если контроль времени владения достаточно прост.",
+    "code": "long before = GC.GetAllocatedBytesForCurrentThread();\nvar data = new byte[128 * 1024];\nlong allocated = GC.GetAllocatedBytesForCurrentThread() - before;\nGC.KeepAlive(data);\nConsole.WriteLine(allocated);",
+    "follow": "Как оценить выделения короткой синхронной операции? Разница GC.GetAllocatedBytesForCurrentThread до и после прогретого кода даёт байты выделений на этом потоке. Она не измеряет удержание и непригодна для переходов между потоками.",
+    "source": "https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/large-object-heap"
+  },
+  {
+    "id": "dn-dapper",
+    "topic": "EF Core и SQL",
+    "level": "Практика",
+    "q": "Как Dapper связывает аргументы запроса и чем это отличается от EF Core?",
+    "a": "Dapper расширяет IDbConnection методами выполнения SQL и маппинга строк. Автор запроса выбирает SQL и передаёт значения через параметры команды. Для изменений он явно выполняет INSERT или UPDATE. EF Core дополнительно предоставляет LINQ-провайдер, модель и отслеживание изменений.",
+    "code": "// Пакет Dapper, using Dapper; db — соединение с SQL Server.\nvar query = new CommandDefinition(\n    \"SELECT COUNT(*) FROM Orders WHERE CustomerId = @CustomerId\",\n    new { CustomerId = customerId }, cancellationToken: ct);\nint count = await db.ExecuteScalarAsync<int>(query);",
+    "follow": "Можно ли аналогично передать имя сортируемого столбца параметром? Параметры предназначены для значений. Сопоставьте выбранный пользователем ключ сортировки с одним из разрешённых SQL-фрагментов.",
+    "source": "https://github.com/DapperLib/Dapper#parameterized-queries"
+  },
+  {
+    "id": "dn-validation",
+    "topic": "ASP.NET Core и HTTP",
+    "level": "Практика",
+    "q": "Как контроллер с [ApiController] обрабатывает недопустимую входную модель?",
+    "a": "После model binding выполняются правила валидации. По умолчанию [ApiController] автоматически возвращает HTTP 400 с ValidationProblemDetails при невалидном ModelState до входа в action. Зарегистрируйте контроллеры через AddControllers и подключите MapControllers.",
+    "code": "using System.ComponentModel.DataAnnotations;\nusing Microsoft.AspNetCore.Mvc;\n\npublic record Quantity([Range(1, 100)] int Value);\n[ApiController, Route(\"checks\")]\npublic class ChecksController : ControllerBase\n{\n    [HttpPost]\n    public IActionResult Check(Quantity input) => Ok(input.Value);\n}",
+    "follow": "Где проверять уникальность email? Проверка формата возможна на входной модели, а уникальность при гонке гарантирует база. Ошибку ограничения нужно перевести в понятный ответ API.",
+    "source": "https://learn.microsoft.com/en-us/aspnet/core/web-api/"
+  }
+]

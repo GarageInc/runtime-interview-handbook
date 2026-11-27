@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Практикум · .NET и Rust</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="frame top">
+        <span class="brand">
+          <b aria-hidden="true">{/}</b>
+          Практикум
+        </span>
+        <span class="edition">СПРАВОЧНИК РАЗРАБОТЧИКА</span>
+      </div>
+    </header>
+    <main class="frame">
+      <div class="intro">
+        <div>
+          <p class="overline">.NET &nbsp;/&nbsp; RUST</p>
+          <h1>
+            Перед собеседованием
+            <span>.</span>
+          </h1>
+          <p class="lede">
+            Вопросы, разборы и примеры кода для технического интервью.
+          </p>
+        </div>
+      </div>
+      <nav class="tracks" aria-label="Технология">
+        <button data-track="dotnet" aria-pressed="true">
+          <i aria-hidden="true">C#</i>
+          <strong>.NET</strong>
+          <small>C# · ASP.NET Core · EF Core</small>
+        </button>
+        <button data-track="rust" aria-pressed="false">
+          <i aria-hidden="true">Rs</i>
+          <strong>Rust</strong>
+          <small>Cargo · Tokio · Serde</small>
+        </button>
+      </nav>
+      <div id="loading" role="status">Загружаем вопросы…</div>
+      <div class="layout" id="workspace" hidden>
+        <aside>
+          <label for="topic">Темы раздела</label>
+          <select id="topic"></select>
+          <div id="topics"></div>
+          <div class="progress">
+            <strong>Мой прогресс</strong>
+            <p id="progressText"></p>
+            <progress id="meter" aria-label="Изучено вопросов"></progress>
+          </div>
+          <div class="labs">
+            <strong>Практика с кодом</strong>
+            <button class="lab" id="lab"></button>
+            <button class="lab" id="dbLab"></button>
+          </div>
+        </aside>
+        <section id="bank">
+          <div class="sectionhead">
+            <div>
+              <p class="overline" id="series"></p>
+              <h2>Банк вопросов</h2>
+            </div>
+            <button class="accent" id="train">Тренировка →</button>
+          </div>
+          <div class="controls">
+            <input
+              type="search"
+              id="search"
+              aria-label="Поиск по вопросам, ответам и коду"
+              placeholder="Найти вопрос, термин или API…"
+            />
+            <select id="level" aria-label="Сложность">
+              <option value="">Все уровни</option>
+              <option>База</option>
+              <option>Практика</option>
+              <option>Глубже</option>
+            </select>
+            <select id="status" aria-label="Мои отметки">
+              <option value="">Все отметки</option>
+              <option value="again">Повторить</option>
+              <option value="ok">Знаю</option>
+              <option value="new">Без отметки</option>
+            </select>
+          </div>
+          <p id="found" aria-live="polite"></p>
+          <div id="questions"></div>
+        </section>
+      </div>
+    </main>
+    <dialog id="session" aria-labelledby="dialogTitle">
+      <div class="dialogHead">
+        <strong id="dialogTitle">Тренировка</strong>
+        <button id="close" aria-label="Закрыть">Закрыть ×</button>
+      </div>
+      <div id="sessionBody"></div>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
